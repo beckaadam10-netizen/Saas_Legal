@@ -4,7 +4,9 @@ namespace App\Models;
 
 use App\Models\Concerns\PerteneceAEstudio;
 use App\Models\Scopes\EstudioScope;
+use App\Support\CodigoTemporal;
 use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -12,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -21,16 +24,21 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasFactory, Notifiable, PerteneceAEstudio;
 
     public const DIAS_ENLACE_ACCESO = 7;
+    // El de un administrador abre todo un estudio: dura menos.
+    public const HORAS_ENLACE_ADMINISTRADOR = 24;
 
-    // Cuando un cliente cambia su contraseña, por la vía que sea, su acceso queda activado y
-    // el enlace que tuviera pendiente deja de servir.
+    // Al cambiar la contraseña, por la vía que sea, el enlace de acceso pendiente deja de
+    // servir. Si es un cliente, además queda marcado como activado.
     protected static function booted(): void
     {
         static::updating(function (User $user) {
-            if ($user->esCliente() && $user->isDirty('password')) {
-                $user->acceso_activado_at = now();
+            if ($user->isDirty('password')) {
                 $user->acceso_token = null;
                 $user->acceso_vence_at = null;
+
+                if ($user->esCliente()) {
+                    $user->acceso_activado_at = now();
+                }
             }
         });
     }
@@ -58,6 +66,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'password',
         'remember_token',
         'acceso_token',
+        'dos_pasos_secreto',
+        'dos_pasos_codigos',
     ];
 
     /**
@@ -74,6 +84,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'es_superadmin' => 'boolean',
             'acceso_vence_at' => 'datetime',
             'acceso_activado_at' => 'datetime',
+            'dos_pasos_secreto' => 'encrypted',
+            'dos_pasos_codigos' => 'array',
+            'dos_pasos_activado_at' => 'datetime',
         ];
     }
 
@@ -149,14 +162,65 @@ class User extends Authenticatable implements MustVerifyEmail
         return $ultimoHasta ? $ultimoHasta->copy()->addDay()->startOfDay() : null;
     }
 
-    // Crea un enlace de un solo uso para que el cliente elija su contraseña y devuelve su
+    // ── Verificación en dos pasos ────────────────────────────────
+    public function tieneDosPasos(): bool
+    {
+        return $this->dos_pasos_activado_at !== null;
+    }
+
+    // Activa con un secreto ya comprobado y devuelve los códigos de recuperación, que solo se
+    // pueden ver en ese momento.
+    public function activarDosPasos(string $secreto, int $intervalo): array
+    {
+        $codigos = array_map(fn () => Str::lower(Str::random(5) . '-' . Str::random(5)), range(1, 8));
+
+        $this->forceFill([
+            'dos_pasos_secreto'     => $secreto,
+            'dos_pasos_codigos'     => array_map(fn ($c) => hash('sha256', $c), $codigos),
+            'dos_pasos_activado_at' => now(),
+            'dos_pasos_ultimo'      => $intervalo,
+        ])->save();
+
+        return $codigos;
+    }
+
+    public function quitarDosPasos(): void
+    {
+        $this->forceFill(['dos_pasos_secreto' => null, 'dos_pasos_codigos' => null, 'dos_pasos_activado_at' => null, 'dos_pasos_ultimo' => null])->save();
+    }
+
+    // Acepta el código del teléfono o uno de recuperación. Ninguno sirve dos veces.
+    public function verificarDosPasos(string $codigo): bool
+    {
+        return DB::transaction(function () use ($codigo) {
+            $user      = static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+            $intervalo = CodigoTemporal::verificar($user->dos_pasos_secreto, $codigo, $user->dos_pasos_ultimo);
+
+            if ($intervalo !== null) {
+                $user->forceFill(['dos_pasos_ultimo' => $intervalo])->save();
+
+                return true;
+            }
+
+            $hash = hash('sha256', Str::lower(trim($codigo)));
+            if (! in_array($hash, $user->dos_pasos_codigos ?? [], true)) {
+                return false;
+            }
+
+            $user->forceFill(['dos_pasos_codigos' => array_values(array_diff($user->dos_pasos_codigos, [$hash]))])->save();
+
+            return true;
+        });
+    }
+
+    // Crea un enlace de un solo uso para que el usuario elija su contraseña y devuelve su
     // token. En la base queda solo el hash. Uno nuevo anula el anterior.
-    public function generarEnlaceDeAcceso(): string
+    public function generarEnlaceDeAcceso(?CarbonInterface $vence = null): string
     {
         $token = Str::random(48);
 
         $this->acceso_token = hash('sha256', $token);
-        $this->acceso_vence_at = now()->addDays(self::DIAS_ENLACE_ACCESO);
+        $this->acceso_vence_at = $vence ?? now()->addDays(self::DIAS_ENLACE_ACCESO);
         $this->save();
 
         return $token;
@@ -169,6 +233,29 @@ class User extends Authenticatable implements MustVerifyEmail
             ->where('activo', true)
             ->whereHas('cliente', fn ($q) => $q->activos())
             ->first();
+    }
+
+    // Lo mismo, para el personal de un estudio (no usa la página pública del estudio).
+    public static function personalPorEnlaceDeAcceso(string $token): ?self
+    {
+        $user = static::where('acceso_token', hash('sha256', $token))
+            ->where('acceso_vence_at', '>', now())
+            ->where('activo', true)
+            ->where('es_superadmin', false)
+            ->whereNull('cliente_id')
+            ->first();
+
+        return $user?->estudio?->activo ? $user : null;
+    }
+
+    // Guarda la contraseña elegida con un enlace y cierra las sesiones que hubiera abiertas.
+    public function elegirContrasena(string $clave): void
+    {
+        $this->password = $clave;
+        $this->remember_token = Str::random(60);
+        $this->save();
+
+        DB::table('sessions')->where('user_id', $this->id)->delete();
     }
 
     // Cuenta de acceso de un cliente. La crea si todavía no existe (con una contraseña al

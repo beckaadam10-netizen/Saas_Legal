@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Plataforma;
 
 use App\Http\Controllers\Controller;
 use App\Models\DatosCobro;
+use App\Models\RegistroPlataforma;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -37,7 +38,11 @@ class DatosCobroController extends Controller
 
         $cobro->instrucciones = $datos['instrucciones'] ?? null;
         $cobro->whatsapp = $datos['whatsapp'] ?? null;
-        $cobro->save();
+        $cambio = $cobro->isDirty('qr') ? 'Cambió el QR de cobro' : 'Cambió los datos de cobro';
+        if ($cobro->isDirty()) {
+            $cobro->save();
+            RegistroPlataforma::anotar($cambio);
+        }
 
         if ($anterior && $anterior !== $cobro->qr) {
             Storage::disk('local')->delete($anterior);

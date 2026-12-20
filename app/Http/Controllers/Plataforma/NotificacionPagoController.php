@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Plataforma;
 use App\Http\Controllers\Controller;
 use App\Models\Estudio;
 use App\Models\NotificacionPago;
+use App\Models\RegistroPlataforma;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,7 @@ class NotificacionPagoController extends Controller
     {
         if ($notificacion->estado === 'pendiente') {
             $notificacion->update(['estado' => 'rechazada', 'atendida_at' => now()]);
+            RegistroPlataforma::anotar('Descartó un aviso de pago: el dinero no llegó', $notificacion->estudio);
         }
 
         return back()->with('success', "Aviso de {$notificacion->estudio->nombre} descartado. Su administrador verá que no encontramos el pago.");

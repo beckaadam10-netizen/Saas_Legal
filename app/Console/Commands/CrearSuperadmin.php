@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\RegistroPlataforma;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
@@ -41,6 +42,7 @@ class CrearSuperadmin extends Command
         $user->email_verified_at = now();
         $user->save();
 
+        RegistroPlataforma::anotar("Se creó el superadmin {$user->email} desde la consola", usuario: $user);
         $this->info("Superadmin {$user->email} creado. Ya puede iniciar sesión en " . route('login'));
 
         return self::SUCCESS;

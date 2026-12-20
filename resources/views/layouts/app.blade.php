@@ -174,6 +174,14 @@
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('respaldos.*') ? 'active' : '' }}">
                 <i class="fas fa-database w-5 text-center"></i> Respaldos
             </a>
+            <a href="{{ route('plataforma.registro') }}" title="Registro"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.registro') ? 'active' : '' }}">
+                <i class="fas fa-clipboard-list w-5 text-center"></i> Registro
+            </a>
+            <a href="{{ route('plataforma.seguridad') }}" title="Seguridad"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.seguridad') ? 'active' : '' }}">
+                <i class="fas fa-shield-halved w-5 text-center"></i> Seguridad
+            </a>
             @endif
 
             @if($vDashboard)

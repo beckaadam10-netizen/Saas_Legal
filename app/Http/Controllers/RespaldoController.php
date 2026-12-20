@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Console\Commands\CrearRespaldo;
+use App\Models\RegistroPlataforma;
 use App\Services\GoogleDriveRespaldos;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
@@ -64,6 +65,7 @@ class RespaldoController extends Controller
         $ruta = CrearRespaldo::directorio() . DIRECTORY_SEPARATOR . $archivo;
         abort_unless(is_file($ruta), 404);
 
+        RegistroPlataforma::anotar("Subió a Google Drive el respaldo {$archivo}");
         @set_time_limit(0);
         $mensajes = [];
         $ok = CrearRespaldo::subirADrive($ruta, function ($m) use (&$mensajes) { $mensajes[] = $m; }, function ($m) use (&$mensajes) { $mensajes[] = $m; });
@@ -94,6 +96,7 @@ class RespaldoController extends Controller
         // descarga llegó y refresque la lista. Solo lleva el token numérico del formulario.
         $token = preg_replace('/\D/', '', (string) $request->input('token'));
 
+        RegistroPlataforma::anotar('Creó y descargó el respaldo ' . $ultimo->getFilename());
         $respuesta = response()->download($ultimo->getPathname());
         $respuesta->headers->setCookie(cookie('respaldo_listo', $token, 1, null, null, null, false));
 
@@ -106,6 +109,8 @@ class RespaldoController extends Controller
 
         $ruta = CrearRespaldo::directorio() . DIRECTORY_SEPARATOR . $archivo;
         abort_unless(is_file($ruta), 404);
+
+        RegistroPlataforma::anotar("Descargó el respaldo {$archivo}");
 
         return response()->download($ruta);
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Plataforma;
 use App\Http\Controllers\Controller;
 use App\Models\Estudio;
 use App\Models\PagoEstudio;
+use App\Models\RegistroPlataforma;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -48,6 +49,10 @@ class PagoEstudioController extends Controller
             $estudio->update(['vence_el' => $vencimiento, 'dia_vencimiento' => $dia]);
             $estudio->notificacionesPago()->pendientes()->update(['estado' => 'confirmada', 'pago_id' => $pago->id, 'atendida_at' => now()]);
 
+            RegistroPlataforma::anotar("Registró un pago de Bs {$pago->monto} por {$pago->meses} mes(es)", $estudio, [
+                'Vence' => [$pago->vencimiento_anterior?->format('d/m/Y'), $vencimiento->format('d/m/Y')],
+            ]);
+
             return $estudio;
         });
 
@@ -73,6 +78,9 @@ class PagoEstudioController extends Controller
             }
 
             $estudio->update(['vence_el' => $pago->vencimiento_anterior, 'dia_vencimiento' => $pago->dia_anterior]);
+            RegistroPlataforma::anotar("Anuló el pago de Bs {$pago->monto} del {$pago->fecha->format('d/m/Y')}", $estudio, [
+                'Vence' => [$pago->vencimiento_nuevo->format('d/m/Y'), $pago->vencimiento_anterior?->format('d/m/Y')],
+            ]);
             $pago->delete();
 
             return null;

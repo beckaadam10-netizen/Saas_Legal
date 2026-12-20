@@ -11,6 +11,12 @@
 
 @section('content')
 @include('plataforma._avisos-pago')
+@unless(auth()->user()->tieneDosPasos())
+<div class="bg-white border border-gray-200 rounded-xl px-5 py-3 mb-6 text-sm text-gray-700 flex items-center justify-between gap-4 flex-wrap">
+    <span><i class="fas fa-shield-halved text-brand-600 mr-1"></i> Tu cuenta abre los datos de todos los estudios. Protegela con la verificación en dos pasos.</span>
+    <a href="{{ route('plataforma.seguridad') }}" class="text-brand-700 font-medium underline">Activarla</a>
+</div>
+@endunless
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
     <table class="w-full text-sm">
         <thead class="bg-gray-50 text-gray-500 text-xs uppercase">

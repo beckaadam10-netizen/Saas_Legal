@@ -9,6 +9,7 @@ use App\Models\Cobro;
 use App\Models\Documento;
 use App\Models\Expediente;
 use App\Models\Gasto;
+use App\Models\RegistroPlataforma;
 use App\Models\Rol;
 use App\Models\Seguimiento;
 use App\Models\Tramite;
@@ -60,6 +61,12 @@ class AppServiceProvider extends ServiceProvider
             // Recién en este momento se sabe de qué estudio es quien entra.
             EstudioActual::establecer($event->user->estudio);
 
+            if ($event->user->es_superadmin) {
+                RegistroPlataforma::anotar($event->user->tieneDosPasos() ? 'Ingresó su contraseña (falta el segundo paso)' : 'Inició sesión', usuario: $event->user);
+
+                return;
+            }
+
             Bitacora::create([
                 'usuario_id'  => $event->user->id,
                 'accion'      => 'inicio_sesion',
@@ -71,7 +78,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Event::listen(Logout::class, function (Logout $event): void {
-            if (! $event->user) {
+            if (! $event->user || $event->user->es_superadmin) {
                 return;
             }
 

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Scopes\EstudioScope;
 use App\Support\EstudioActual;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -25,7 +26,7 @@ class Estudio extends Model
     ];
 
     // Tablas con estudio_id que son de la plataforma, no del estudio.
-    public const TABLAS_PLATAFORMA = ['notificaciones_pago', 'pagos_estudio'];
+    public const TABLAS_PLATAFORMA = ['notificaciones_pago', 'pagos_estudio', 'registros_plataforma'];
 
     // Desde cuántos días antes se avisa, y cuántos días después se suspende.
     public const DIAS_AVISO = 7;
@@ -176,6 +177,13 @@ class Estudio extends Model
     public function personalActivo(): HasMany
     {
         return $this->usuarios()->whereNull('cliente_id')->where('activo', true);
+    }
+
+    public function administradores(): Collection
+    {
+        return EstudioActual::ejecutar($this, fn () => $this->personalActivo()
+            ->whereHas('rol', fn ($q) => $q->where('nombre', 'Administrador'))
+            ->orderBy('name')->get());
     }
 
     public function tieneCupo(): bool

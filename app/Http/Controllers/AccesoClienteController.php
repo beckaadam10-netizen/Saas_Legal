@@ -7,8 +7,6 @@ use App\Models\Cliente;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -44,7 +42,12 @@ class AccesoClienteController extends Controller
     // ── Lado del cliente (/estudio/{estudio}/acceso/{token}) ───────────
     public function elegir(string $token): View
     {
-        return view('auth.elegir-contrasena', ['token' => $token, 'usuario' => User::porEnlaceDeAcceso($token)]);
+        return view('auth.elegir-contrasena', [
+            'usuario' => User::porEnlaceDeAcceso($token),
+            'accion'  => route('portal.acceso', ['token' => $token]),
+            'login'   => route('portal.login'),
+            'ayuda'   => 'Elegí una contraseña para ver tus trámites y expedientes. Vas a entrar con tu C.I/NIT y esta contraseña.',
+        ]);
     }
 
     public function guardar(Request $request, string $token): RedirectResponse
@@ -64,13 +67,7 @@ class AccesoClienteController extends Controller
             }],
         ]);
 
-        // Al cambiar la contraseña, el modelo anula el enlace y marca el acceso como activado.
-        $usuario->password = $request->password;
-        $usuario->remember_token = Str::random(60);
-        $usuario->save();
-
-        // Por si alguien más había entrado con la contraseña anterior.
-        DB::table('sessions')->where('user_id', $usuario->id)->delete();
+        $usuario->elegirContrasena($request->password);
 
         return redirect()->route('portal.login')->with('status', 'Listo: ya podés entrar con tu C.I/NIT y tu nueva contraseña.');
     }

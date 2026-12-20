@@ -14,11 +14,14 @@ use App\Http\Controllers\ExpedienteController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\GastoCobroController;
 use App\Http\Controllers\ParametroController;
+use App\Http\Controllers\Plataforma\AccesoAdministradorController;
 use App\Http\Controllers\Plataforma\DatosCobroController;
 use App\Http\Controllers\Plataforma\EstudioController;
 use App\Http\Controllers\Plataforma\IngresoController;
 use App\Http\Controllers\Plataforma\NotificacionPagoController;
 use App\Http\Controllers\Plataforma\PagoEstudioController;
+use App\Http\Controllers\Plataforma\RegistroController;
+use App\Http\Controllers\Plataforma\SeguridadController;
 use App\Http\Controllers\RastreoController;
 use App\Http\Controllers\RecordatorioController;
 use App\Http\Controllers\ReporteController;
@@ -92,12 +95,31 @@ Route::middleware('signed')->group(function () {
         ->name('mensualidad.notificar');
 });
 
+// Enlace de un solo uso con el que el administrador de un estudio elige otra contraseña.
+Route::middleware('throttle:20,1')->group(function () {
+    Route::get('acceso/{token}', [AccesoAdministradorController::class, 'elegir'])->name('acceso-personal');
+    Route::post('acceso/{token}', [AccesoAdministradorController::class, 'guardar']);
+});
+
+// Segundo paso del inicio de sesión del superadmin.
+Route::middleware('auth')->group(function () {
+    Route::get('verificacion', [SeguridadController::class, 'desafio'])->name('dos-pasos');
+    Route::post('verificacion', [SeguridadController::class, 'completar'])->name('dos-pasos.completar');
+});
+
 // ── Plataforma: solo superadmin (no pertenece a ningún estudio) ───────────
 Route::middleware(['auth', 'superadmin'])->group(function () {
     Route::prefix('plataforma')->name('plataforma.')->group(function () {
         Route::resource('estudios', EstudioController::class)
             ->parameters(['estudios' => 'registro'])
             ->only(['index', 'create', 'store', 'edit', 'update']);
+
+        Route::post('estudios/{registro}/administradores/{usuario}/acceso', [AccesoAdministradorController::class, 'crear'])->name('estudios.administradores.acceso');
+
+        Route::get('registro', [RegistroController::class, 'index'])->name('registro');
+        Route::get('seguridad', [SeguridadController::class, 'index'])->name('seguridad');
+        Route::post('seguridad', [SeguridadController::class, 'activar'])->name('seguridad.activar');
+        Route::delete('seguridad', [SeguridadController::class, 'desactivar'])->name('seguridad.desactivar');
 
         Route::get('avisos-de-pago/{notificacion}/comprobante', [NotificacionPagoController::class, 'comprobante'])->name('avisos.comprobante');
         Route::patch('avisos-de-pago/{notificacion}/rechazar', [NotificacionPagoController::class, 'rechazar'])->name('avisos.rechazar');

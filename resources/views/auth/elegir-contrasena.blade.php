@@ -7,14 +7,14 @@
     @if(! $usuario)
         <h2 class="text-lg font-semibold text-gray-800">Este enlace ya no sirve</h2>
         <p class="text-sm text-gray-600 mt-2">
-            Venció o ya fue usado. Pedile uno nuevo a tu estudio. Si ya elegiste tu contraseña, podés iniciar sesión.
+            Venció o ya fue usado. Pedí uno nuevo a quien te lo envió. Si ya elegiste tu contraseña, podés iniciar sesión.
         </p>
-        <a href="{{ route('portal.login') }}" class="inline-block mt-4 text-sm text-gray-600 hover:text-gray-900 underline">Iniciar sesión</a>
+        <a href="{{ $login }}" class="inline-block mt-4 text-sm text-gray-600 hover:text-gray-900 underline">Iniciar sesión</a>
     @else
         <h2 class="text-lg font-semibold text-gray-800">Hola, {{ $usuario->name }}</h2>
-        <p class="text-sm text-gray-600 mt-1 mb-4">Elegí una contraseña para ver tus trámites y expedientes. Vas a entrar con tu C.I/NIT y esta contraseña.</p>
+        <p class="text-sm text-gray-600 mt-1 mb-4">{{ $ayuda }}</p>
 
-        <form method="POST" action="{{ route('portal.acceso', ['token' => $token]) }}">
+        <form method="POST" action="{{ $accion }}">
             @csrf
             <div>
                 <x-input-label for="password" value="Contraseña (mínimo 8 caracteres)" />

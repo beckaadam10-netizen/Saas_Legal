@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Plataforma;
 
 use App\Http\Controllers\Controller;
 use App\Models\Estudio;
+use App\Models\RegistroPlataforma;
 use App\Services\CrearEstudio;
+use Carbon\CarbonInterface;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -46,6 +48,8 @@ class EstudioController extends Controller
             ['name' => $datos['admin_name'], 'email' => $datos['admin_email'], 'password' => $datos['admin_password']]
         );
 
+        RegistroPlataforma::anotar("Creó el estudio, con {$datos['admin_email']} como administrador", $estudio);
+
         return redirect()
             ->route('plataforma.estudios.index')
             ->with('success', "{$estudio->nombre}: cuenta creada. Su administrador ya puede iniciar sesión.");
@@ -69,11 +73,39 @@ class EstudioController extends Controller
             $registro->fijarVencimiento($vence);
         }
 
-        $registro->update($datos);
+        $registro->fill($datos);
+        $cambios = $this->cambios($registro);
+        $registro->save();
+
+        if ($cambios) {
+            RegistroPlataforma::anotar(match ($cambios['Activo'] ?? null) {
+                ['Sí', 'No'] => 'Suspendió el estudio',
+                ['No', 'Sí'] => 'Reactivó el estudio',
+                default      => 'Editó el estudio',
+            }, $registro, $cambios);
+        }
 
         return redirect()
             ->route('plataforma.estudios.index')
             ->with('success', 'Estudio actualizado correctamente.');
+    }
+
+    // Lo que está por guardarse, legible: ['Mensualidad' => ['150.00', '200.00']].
+    private function cambios(Estudio $estudio): array
+    {
+        $etiquetas = ['nombre' => 'Nombre', 'slug' => 'Dirección web', 'email' => 'Email', 'telefono' => 'Teléfono',
+            'max_usuarios' => 'Límite de usuarios', 'mensualidad' => 'Mensualidad', 'vence_el' => 'Vence', 'activo' => 'Activo'];
+
+        $texto = fn ($valor) => match (true) {
+            is_bool($valor)                     => $valor ? 'Sí' : 'No',
+            $valor instanceof CarbonInterface   => $valor->format('d/m/Y'),
+            default                             => $valor === null ? null : (string) $valor,
+        };
+
+        return collect($etiquetas)
+            ->filter(fn ($etiqueta, $campo) => $estudio->isDirty($campo))
+            ->mapWithKeys(fn ($etiqueta, $campo) => [$etiqueta => [$texto($estudio->getOriginal($campo)), $texto($estudio->{$campo})]])
+            ->all();
     }
 
     private function reglas(?Estudio $estudio = null): array

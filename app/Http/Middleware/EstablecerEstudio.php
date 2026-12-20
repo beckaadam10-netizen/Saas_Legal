@@ -19,8 +19,18 @@ class EstablecerEstudio
 
         $user = $request->user();
 
-        if (! $user || $user->es_superadmin) {
+        if (! $user) {
             return $next($request);
+        }
+
+        if ($user->es_superadmin) {
+            // Con la contraseña sola no alcanza: hasta completar el segundo paso no puede ver
+            // ni cambiar nada (tampoco su contraseña). Vale para las sesiones recordadas.
+            $falta = $user->tieneDosPasos() && $request->session()->get('dos_pasos_ok') !== $user->id;
+
+            return $falta && ! $request->routeIs('dos-pasos', 'dos-pasos.completar', 'logout')
+                ? redirect()->route('dos-pasos')
+                : $next($request);
         }
 
         if (! $user->estudio?->habilitado()) {

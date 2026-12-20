@@ -13,7 +13,8 @@ class BitacoraObserver
     // Nunca se guardan en la bitácora, ni en "antes" ni en "después": son secretos o
     // metadata de auditoría propia de Eloquent que no aporta nada al historial.
     private const CAMPOS_OCULTOS = ['password', 'remember_token', 'estudio_id', 'codigo_consulta',
-        'acceso_token', 'acceso_vence_at', 'acceso_activado_at', 'created_at', 'updated_at'];
+        'acceso_token', 'acceso_vence_at', 'acceso_activado_at',
+        'dos_pasos_secreto', 'dos_pasos_codigos', 'dos_pasos_activado_at', 'dos_pasos_ultimo', 'created_at', 'updated_at'];
 
     public function created(Model $model): void
     {
