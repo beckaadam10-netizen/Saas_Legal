@@ -22,13 +22,13 @@ class EstablecerEstudio
             return $next($request);
         }
 
-        if (! $user->estudio?->activo) {
+        if (! $user->estudio?->habilitado()) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors([
-                'email' => 'La cuenta de tu estudio está suspendida. Contactá al administrador del sistema.',
+                'email' => 'La cuenta de tu estudio está suspendida. Si sos quien la administra, comunicate con Metaline Legal para reactivarla.',
             ]);
         }
 

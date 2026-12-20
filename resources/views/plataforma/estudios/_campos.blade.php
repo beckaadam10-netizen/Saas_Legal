@@ -40,6 +40,22 @@
     </p>
     @error('max_usuarios')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
 </div>
+<div class="grid sm:grid-cols-2 gap-4">
+    <div>
+        <label for="mensualidad" class="block text-sm font-medium text-gray-700 mb-1">Mensualidad (Bs)</label>
+        <input type="number" name="mensualidad" id="mensualidad" min="0" step="0.01" value="{{ old('mensualidad', $estudio?->mensualidad) }}" class="{{ $input }}">
+        @error('mensualidad')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+    </div>
+    <div>
+        <label for="vence_el" class="block text-sm font-medium text-gray-700 mb-1">{{ $estudio ? 'Vence el' : 'Primer vencimiento' }}</label>
+        <input type="date" name="vence_el" id="vence_el" value="{{ old('vence_el', $estudio?->vence_el?->toDateString()) }}" class="{{ $input }}">
+        @error('vence_el')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+    </div>
+</div>
+<p class="text-xs text-gray-400">
+    Se suspende solo {{ \App\Models\Estudio::DIAS_TOLERANCIA }} días después del vencimiento. Sin fecha, no vence nunca.
+    @if($estudio) Para extenderlo por un pago, usá la pantalla de Pagos. @else Para dar una prueba gratis de 14 días, poné {{ today()->addDays(14)->format('d/m/Y') }}. @endif
+</p>
 
 @push('scripts')
 <script>

@@ -7,6 +7,7 @@ use App\Models\Estudio;
 use App\Services\CrearEstudio;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -40,7 +41,8 @@ class EstudioController extends Controller
         ]);
 
         $estudio = $servicio->crear(
-            collect($datos)->only(['nombre', 'slug', 'email', 'telefono', 'max_usuarios'])->all(),
+            collect($datos)->only(['nombre', 'slug', 'email', 'telefono', 'max_usuarios', 'mensualidad', 'vence_el'])->all()
+                + ['dia_vencimiento' => isset($datos['vence_el']) ? Carbon::parse($datos['vence_el'])->day : null],
             ['name' => $datos['admin_name'], 'email' => $datos['admin_email'], 'password' => $datos['admin_password']]
         );
 
@@ -59,6 +61,14 @@ class EstudioController extends Controller
         $datos = $request->validate($this->reglas($registro));
         $datos['activo'] = $request->boolean('activo');
 
+        $vence = isset($datos['vence_el']) ? Carbon::parse($datos['vence_el']) : null;
+        unset($datos['vence_el']);
+
+        // Solo si la cambiaron: volver a guardar un 28 de febrero no debe perder el día 31.
+        if ($vence?->toDateString() !== $registro->vence_el?->toDateString()) {
+            $registro->fijarVencimiento($vence);
+        }
+
         $registro->update($datos);
 
         return redirect()
@@ -74,6 +84,8 @@ class EstudioController extends Controller
             'email'    => 'nullable|email|max:150',
             'telefono' => 'nullable|string|max:50',
             'max_usuarios' => 'nullable|integer|min:1|max:10000',
+            'mensualidad' => 'nullable|numeric|min:0|max:999999',
+            'vence_el' => 'nullable|date|after:2020-01-01|before:2100-01-01',
         ];
     }
 }

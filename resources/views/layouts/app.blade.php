@@ -363,6 +363,7 @@
 
         {{-- Flash messages --}}
         <div class="px-6 pt-4">
+            @include('layouts._aviso-mensualidad')
             @if(session('success'))
                 <div class="bg-green-100 border border-green-400 text-green-800 px-4 py-3 rounded-lg mb-4 flex items-center justify-between gap-3 flex-wrap">
                     <span class="flex items-center gap-2"><i class="fas fa-check-circle"></i> {{ session('success') }}</span>

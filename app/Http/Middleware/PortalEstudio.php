@@ -14,9 +14,9 @@ class PortalEstudio
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $estudio = Estudio::where('slug', $request->route('estudio'))->where('activo', true)->first();
+        $estudio = Estudio::where('slug', $request->route('estudio'))->first();
 
-        abort_if(! $estudio, 404);
+        abort_unless($estudio?->habilitado(), 404);
 
         EstudioActual::establecer($estudio);
         $request->route()->forgetParameter('estudio');

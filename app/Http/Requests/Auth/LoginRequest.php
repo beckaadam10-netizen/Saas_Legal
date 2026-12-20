@@ -83,11 +83,11 @@ class LoginRequest extends FormRequest
             ]);
         }
 
-        if (! Auth::user()->es_superadmin && ! Auth::user()->estudio?->activo) {
+        if (! Auth::user()->es_superadmin && ! Auth::user()->estudio?->habilitado()) {
             Auth::logout();
 
             throw ValidationException::withMessages([
-                'email' => 'La cuenta de tu estudio está suspendida. Contactá al administrador del sistema.',
+                'email' => 'La cuenta de tu estudio está suspendida. Si sos quien la administra, comunicate con Metaline Legal para reactivarla.',
             ]);
         }
 

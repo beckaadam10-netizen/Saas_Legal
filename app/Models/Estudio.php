@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Scopes\EstudioScope;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -22,19 +23,113 @@ class Estudio extends Model
         'instituciones_publicas', 'estados_expediente',
     ];
 
+    // Tablas con estudio_id que son de la plataforma, no del estudio.
+    public const TABLAS_PLATAFORMA = ['pagos_estudio'];
+
+    // Desde cuántos días antes se avisa, y cuántos días después se suspende.
+    public const DIAS_AVISO = 7;
+    public const DIAS_TOLERANCIA = 5;
+
     protected $fillable = [
         'nombre',
         'slug',
         'email',
         'telefono',
         'max_usuarios',
+        'mensualidad',
+        'vence_el',
+        'dia_vencimiento',
         'activo',
     ];
 
     protected $casts = [
         'activo' => 'boolean',
         'max_usuarios' => 'integer',
+        'mensualidad' => 'decimal:2',
+        'vence_el' => 'date',
+        'dia_vencimiento' => 'integer',
     ];
+
+    // ── Mensualidad ──────────────────────────────────────────────
+    public function pagos(): HasMany
+    {
+        return $this->hasMany(PagoEstudio::class)->orderByDesc('id');
+    }
+
+    // Días que faltan para el vencimiento: 0 = vence hoy, negativo = ya venció.
+    public function diasParaVencer(?CarbonInterface $fecha = null): ?int
+    {
+        return $this->vence_el
+            ? (int) ($fecha ?? today())->copy()->startOfDay()->diffInDays($this->vence_el, false)
+            : null;
+    }
+
+    // ¿Pasó el vencimiento más la tolerancia? Se calcula al momento: no depende de ninguna
+    // tarea programada, y al registrar el pago se reactiva al instante.
+    public function suspendidoPorFaltaDePago(?CarbonInterface $fecha = null): bool
+    {
+        $dias = $this->diasParaVencer($fecha);
+
+        return $dias !== null && $dias <= -self::DIAS_TOLERANCIA;
+    }
+
+    // Único lugar que decide si la gente de este estudio (personal y clientes) puede entrar.
+    public function habilitado(): bool
+    {
+        return $this->activo && ! $this->suspendidoPorFaltaDePago();
+    }
+
+    // suspendido (a mano) | impago | vencido | por_vencer | al_dia | sin_vencimiento
+    public function getEstadoCuentaAttribute(): string
+    {
+        $dias = $this->diasParaVencer();
+
+        return match (true) {
+            ! $this->activo                   => 'suspendido',
+            $dias === null                    => 'sin_vencimiento',
+            $this->suspendidoPorFaltaDePago() => 'impago',
+            $dias <= 0                        => 'vencido',
+            $dias <= self::DIAS_AVISO         => 'por_vencer',
+            default                           => 'al_dia',
+        };
+    }
+
+    // [texto, clases de color] para la etiqueta del panel.
+    public function getEstadoCuentaEtiquetaAttribute(): array
+    {
+        return match ($this->estado_cuenta) {
+            'suspendido'      => ['Suspendido', 'bg-gray-200 text-gray-700'],
+            'impago'          => ['Suspendido por falta de pago', 'bg-red-100 text-red-700'],
+            'vencido'         => ['Vencido', 'bg-orange-100 text-orange-700'],
+            'por_vencer'      => ['Por vencer', 'bg-amber-100 text-amber-700'],
+            'sin_vencimiento' => ['Activo', 'bg-green-100 text-green-700'],
+            default           => ['Al día', 'bg-green-100 text-green-700'],
+        };
+    }
+
+    public function getSuspensionElAttribute(): ?CarbonInterface
+    {
+        return $this->vence_el?->copy()->addDays(self::DIAS_TOLERANCIA);
+    }
+
+    public function fijarVencimiento(?CarbonInterface $fecha): void
+    {
+        $this->vence_el = $fecha;
+        $this->dia_vencimiento = $fecha?->day;
+    }
+
+    // Pagar unos días tarde no corre la fecha: se suma desde el vencimiento. Pero si ya estaba
+    // suspendido (o nunca tuvo vencimiento), el período nuevo arranca el día en que pagó.
+    // Devuelve [vencimiento, día original].
+    public function proximoVencimiento(CarbonInterface $pagado, int $meses): array
+    {
+        $desdePago = ! $this->vence_el || $this->suspendidoPorFaltaDePago($pagado);
+        $base      = $desdePago ? $pagado : $this->vence_el;
+        $dia       = $desdePago ? $pagado->day : ($this->dia_vencimiento ?? $this->vence_el->day);
+        $mes       = $base->copy()->startOfMonth()->addMonths($meses);
+
+        return [$mes->copy()->day(min($dia, $mes->daysInMonth)), $dia];
+    }
 
     // Se filtran por la propia relación, para poder contarlos desde el panel de la
     // plataforma, donde no hay un estudio activo.

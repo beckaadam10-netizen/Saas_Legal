@@ -15,12 +15,12 @@
         <thead class="bg-gray-50 text-gray-500 text-xs uppercase">
             <tr>
                 <th class="px-4 py-3 text-left">Estudio</th>
-                <th class="px-4 py-3 text-left">Página para sus clientes</th>
+                <th class="px-4 py-3 text-left">Estado</th>
+                <th class="px-4 py-3 text-left">Vence</th>
+                <th class="px-4 py-3 text-right">Mensualidad</th>
                 <th class="px-4 py-3 text-right">Usuarios</th>
                 <th class="px-4 py-3 text-right">Clientes</th>
-                <th class="px-4 py-3 text-right">Expedientes</th>
-                <th class="px-4 py-3 text-right">Trámites</th>
-                <th class="px-4 py-3 text-center">Estado</th>
+                <th class="px-4 py-3 text-right">Casos</th>
                 <th class="px-4 py-3"></th>
             </tr>
         </thead>
@@ -29,21 +29,18 @@
             <tr class="hover:bg-gray-50">
                 <td class="px-4 py-3">
                     <p class="font-medium text-gray-800">{{ $estudio->nombre }}</p>
-                    <p class="text-xs text-gray-400">Alta: {{ $estudio->created_at->format('d/m/Y') }}</p>
+                    <p class="text-xs text-gray-500 break-all" title="Página para sus clientes">{{ route('portal.login', ['estudio' => $estudio->slug]) }}</p>
                 </td>
                 <td class="px-4 py-3">
-                    <code class="text-xs text-gray-600">{{ route('portal.login', ['estudio' => $estudio->slug]) }}</code>
+                    <span class="inline-block px-2 py-1 rounded-full text-xs font-medium {{ $estudio->estado_cuenta_etiqueta[1] }}">{{ $estudio->estado_cuenta_etiqueta[0] }}</span>
                 </td>
-                <td class="px-4 py-3 text-right"><span class="{{ $estudio->max_usuarios && $estudio->personal_activo_count >= $estudio->max_usuarios ? 'text-amber-700 font-semibold' : '' }}">{{ $estudio->personal_activo_count }}{{ $estudio->max_usuarios ? " / {$estudio->max_usuarios}" : '' }}</span></td>
+                <td class="px-4 py-3 whitespace-nowrap">{{ $estudio->vence_el?->format('d/m/Y') ?? 'Sin fecha' }}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">{{ $estudio->mensualidad !== null ? 'Bs ' . number_format($estudio->mensualidad, 2) : '—' }}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap"><span class="{{ $estudio->max_usuarios && $estudio->personal_activo_count >= $estudio->max_usuarios ? 'text-amber-700 font-semibold' : '' }}">{{ $estudio->personal_activo_count }}{{ $estudio->max_usuarios ? " / {$estudio->max_usuarios}" : '' }}</span></td>
                 <td class="px-4 py-3 text-right">{{ $estudio->clientes_count }}</td>
-                <td class="px-4 py-3 text-right">{{ $estudio->expedientes_count }}</td>
-                <td class="px-4 py-3 text-right">{{ $estudio->tramites_count }}</td>
-                <td class="px-4 py-3 text-center">
-                    <span class="px-2 py-1 rounded-full text-xs font-medium {{ $estudio->activo ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700' }}">
-                        {{ $estudio->activo ? 'Activo' : 'Suspendido' }}
-                    </span>
-                </td>
-                <td class="px-4 py-3 text-right">
+                <td class="px-4 py-3 text-right" title="{{ $estudio->expedientes_count }} expedientes y {{ $estudio->tramites_count }} trámites">{{ $estudio->expedientes_count + $estudio->tramites_count }}</td>
+                <td class="px-4 py-3 text-right whitespace-nowrap">
+                    <a href="{{ route('plataforma.estudios.pagos.index', $estudio) }}" class="text-brand-600 hover:underline mr-3"><i class="fas fa-money-bill-wave"></i> Pagos</a>
                     <a href="{{ route('plataforma.estudios.edit', $estudio) }}" title="Editar" class="text-gray-500 hover:text-brand-600"><i class="fas fa-pen"></i></a>
                 </td>
             </tr>

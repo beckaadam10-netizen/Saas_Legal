@@ -22,7 +22,7 @@ class RastreoController extends Controller
     {
         $slug = Str::slug($request->string('estudio'));
 
-        if ($slug !== '' && Estudio::where('slug', $slug)->where('activo', true)->exists()) {
+        if ($slug !== '' && Estudio::where('slug', $slug)->first()?->habilitado()) {
             return redirect()->route('rastreo.index', ['estudio' => $slug]);
         }
 

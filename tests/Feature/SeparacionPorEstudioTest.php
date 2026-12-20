@@ -272,6 +272,7 @@ class SeparacionPorEstudioTest extends TestCase
             ->filter(fn ($tabla) => Schema::hasColumn($tabla, 'estudio_id'))
             ->sort()->values()->all();
 
+        $conColumna = array_values(array_diff($conColumna, Estudio::TABLAS_PLATAFORMA));
         $this->assertSame(collect(Estudio::TABLAS)->sort()->values()->all(), $conColumna);
 
         $filtradas = collect(glob(app_path('Models/*.php')))
