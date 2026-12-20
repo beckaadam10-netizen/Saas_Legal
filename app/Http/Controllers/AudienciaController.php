@@ -107,12 +107,6 @@ class AudienciaController extends Controller
             ->with('whatsapp_url', $whatsappUrl);
     }
 
-    public function show(Audiencia $audiencia): View
-    {
-        $audiencia->load(['expediente.cliente', 'abogado']);
-        return view('audiencias.show', compact('audiencia'));
-    }
-
     public function edit(Audiencia $audiencia): View
     {
         $expedientes    = Expediente::with(['cliente', 'abogado'])->activos()->orderByDesc('created_at')->get();

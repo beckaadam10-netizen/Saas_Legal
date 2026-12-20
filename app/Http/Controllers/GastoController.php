@@ -3,23 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\Gasto;
-use App\Models\TipoGasto;
-use App\Models\Tramite;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\View\View;
 
 class GastoController extends Controller
 {
-    public function create(Request $request): View
-    {
-        $tramite     = Tramite::findOrFail($request->tramite_id);
-        $tiposGasto  = TipoGasto::activos()->orderBy('nombre')->get();
-
-        return view('gastos.create', compact('tramite', 'tiposGasto'));
-    }
-
     public function store(Request $request): RedirectResponse
     {
         $request->merge([
@@ -48,13 +37,6 @@ class GastoController extends Controller
         Gasto::create($data);
 
         return back()->with('success', 'Gasto registrado correctamente.');
-    }
-
-    public function edit(Gasto $gasto): View
-    {
-        $tiposGasto = TipoGasto::activos()->orderBy('nombre')->get();
-
-        return view('gastos.edit', compact('gasto', 'tiposGasto'));
     }
 
     public function update(Request $request, Gasto $gasto): RedirectResponse

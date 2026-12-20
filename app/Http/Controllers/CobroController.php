@@ -10,17 +10,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\View\View;
 
 class CobroController extends Controller
 {
-    public function create(Request $request): View
-    {
-        $tramite = Tramite::with('gastos.cobros')->findOrFail($request->tramite_id);
-
-        return view('cobros.create', compact('tramite'));
-    }
-
     public function store(Request $request): RedirectResponse
     {
         $request->merge([
@@ -65,13 +57,6 @@ class CobroController extends Controller
         }
 
         return back()->with('success', 'Cobro registrado correctamente.');
-    }
-
-    public function edit(Cobro $cobro): View
-    {
-        $tramite = Tramite::with('gastos')->findOrFail($cobro->tramite_id);
-
-        return view('cobros.edit', compact('cobro', 'tramite'));
     }
 
     public function update(Request $request, Cobro $cobro): RedirectResponse

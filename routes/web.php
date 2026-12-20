@@ -175,13 +175,13 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
          ->middleware('permission:gastos_cobros.ver')
          ->name('gastos-cobros.pdf');
 
-    // Gastos (siempre dentro del contexto de un trámite, sin index/show propios)
-    Route::resource('gastos', GastoController::class)->only(['create', 'store'])->middleware('permission:gastos_cobros.crear');
-    Route::resource('gastos', GastoController::class)->only(['edit', 'update'])->middleware('permission:gastos_cobros.modificar');
+    // Gastos (se cargan y editan en modales del trámite/expediente, sin páginas propias)
+    Route::resource('gastos', GastoController::class)->only(['store'])->middleware('permission:gastos_cobros.crear');
+    Route::resource('gastos', GastoController::class)->only(['update'])->middleware('permission:gastos_cobros.modificar');
     Route::resource('gastos', GastoController::class)->only(['destroy'])->middleware('permission:gastos_cobros.eliminar');
 
-    // Cobros al cliente (siempre dentro del contexto de un trámite, sin index/show propios)
-    Route::resource('cobros', CobroController::class)->only(['create', 'store', 'edit', 'update'])->middleware('permission:gastos_cobros.cobrar');
+    // Cobros al cliente (también en modales, sin páginas propias)
+    Route::resource('cobros', CobroController::class)->only(['store', 'update'])->middleware('permission:gastos_cobros.cobrar');
     Route::resource('cobros', CobroController::class)->only(['destroy'])->middleware('permission:gastos_cobros.eliminar');
 
     // Seguimientos / Actuaciones
@@ -225,7 +225,10 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
          ->name('documentos.archivo.eliminar');
 
     // Audiencias
-    recursoConPermisos('audiencias', AudienciaController::class, 'audiencias');
+    Route::resource('audiencias', AudienciaController::class)->only(['index'])->middleware('permission:audiencias.ver');
+    Route::resource('audiencias', AudienciaController::class)->only(['create', 'store'])->middleware('permission:audiencias.crear');
+    Route::resource('audiencias', AudienciaController::class)->only(['edit', 'update'])->middleware('permission:audiencias.modificar');
+    Route::resource('audiencias', AudienciaController::class)->only(['destroy'])->middleware('permission:audiencias.eliminar');
     Route::patch('audiencias/{audiencia}/finalizar', [AudienciaController::class, 'marcarRealizada'])
          ->middleware('permission:audiencias.modificar')
          ->name('audiencias.finalizar');
@@ -245,10 +248,13 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
         ];
 
         foreach ($tiposParametros as $uri => [$controller, $parametro]) {
-            Route::resource($uri, $controller)
-                ->only(['index'])
-                ->parameters([$uri => $parametro])
-                ->middleware('permission:parametros.ver');
+            // Todos se listan en /parametros; solo algunos tienen además su propio listado.
+            if (method_exists($controller, 'index')) {
+                Route::resource($uri, $controller)
+                    ->only(['index'])
+                    ->parameters([$uri => $parametro])
+                    ->middleware('permission:parametros.ver');
+            }
 
             Route::resource($uri, $controller)
                 ->only(['create', 'store'])
