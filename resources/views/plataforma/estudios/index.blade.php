@@ -36,6 +36,9 @@
             <tr class="hover:bg-gray-50">
                 <td class="px-4 py-3">
                     <p class="font-medium text-gray-800">{{ $estudio->nombre }}</p>
+                    @if($estudio->plan)
+                    <p class="text-xs text-gray-600">Plan {{ $estudio->plan->nombre }}{{ $estudio->condicionesEspeciales() ? ' · condición especial' : '' }}</p>
+                    @endif
                     <p class="text-xs text-gray-500 break-all" title="Página para sus clientes">{{ route('portal.login', ['estudio' => $estudio->slug]) }}</p>
                 </td>
                 <td class="px-4 py-3">

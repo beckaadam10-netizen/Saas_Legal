@@ -9,7 +9,7 @@
     <div class="p-5 text-sm text-center space-y-3">
         <div class="flex items-start justify-between gap-3 text-left">
             <div>
-                <h2 id="ventana-pago-titulo" class="font-semibold text-gray-800 text-base">Pagar mensualidad</h2>
+                <h2 id="ventana-pago-titulo" class="font-semibold text-gray-800 text-base">Pagar mensualidad{{ $estudio->plan ? " · Plan {$estudio->plan->nombre}" : '' }}</h2>
                 @if($estudio->vence_el)
                 <p class="text-xs text-gray-500">{{ $estudio->diasParaVencer() < 0 ? 'Venció' : 'Vence' }} el {{ $estudio->vence_el->format('d/m/Y') }}</p>
                 @endif

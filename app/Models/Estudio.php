@@ -8,6 +8,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // Un estudio jurídico suscripto al sistema: dueño de sus usuarios y de todos sus datos.
@@ -37,6 +38,7 @@ class Estudio extends Model
         'slug',
         'email',
         'telefono',
+        'plan_id',
         'max_usuarios',
         'mensualidad',
         'vence_el',
@@ -53,6 +55,18 @@ class Estudio extends Model
         'vence_el' => 'date',
         'dia_vencimiento' => 'integer',
     ];
+
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
+    }
+
+    // ¿Paga o puede algo distinto de lo que dice su plan?
+    public function condicionesEspeciales(): bool
+    {
+        return $this->plan
+            && ($this->plan->mensualidad !== $this->mensualidad || $this->plan->max_usuarios !== $this->max_usuarios);
+    }
 
     // ── Mensualidad ──────────────────────────────────────────────
     public function pagos(): HasMany

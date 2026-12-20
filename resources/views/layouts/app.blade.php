@@ -162,6 +162,10 @@
                 <span class="ml-auto bg-amber-400 text-gray-900 text-xs font-bold rounded-full px-2 py-0.5" title="Pagos por confirmar">{{ $avisosPago }}</span>
                 @endif
             </a>
+            <a href="{{ route('plataforma.planes.index') }}" title="Planes"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.planes.*') ? 'active' : '' }}">
+                <i class="fas fa-layer-group w-5 text-center"></i> Planes
+            </a>
             <a href="{{ route('plataforma.ingresos') }}" title="Ingresos"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.ingresos') ? 'active' : '' }}">
                 <i class="fas fa-chart-column w-5 text-center"></i> Ingresos

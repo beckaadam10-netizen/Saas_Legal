@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Plataforma;
 
 use App\Http\Controllers\Controller;
 use App\Models\Estudio;
+use App\Models\Plan;
 use App\Models\RegistroPlataforma;
 use App\Services\CrearEstudio;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -19,7 +21,7 @@ class EstudioController extends Controller
 {
     public function index(): View
     {
-        $estudios = Estudio::withCount([
+        $estudios = Estudio::with('plan')->withCount([
             'personalActivo',
             'clientes',
             'expedientes',
@@ -31,7 +33,7 @@ class EstudioController extends Controller
 
     public function create(): View
     {
-        return view('plataforma.estudios.create');
+        return view('plataforma.estudios.create', ['planes' => $this->planes()]);
     }
 
     public function store(Request $request, CrearEstudio $servicio): RedirectResponse
@@ -43,7 +45,7 @@ class EstudioController extends Controller
         ]);
 
         $estudio = $servicio->crear(
-            collect($datos)->only(['nombre', 'slug', 'email', 'telefono', 'max_usuarios', 'mensualidad', 'vence_el'])->all()
+            collect($datos)->only(['nombre', 'slug', 'email', 'telefono', 'plan_id', 'max_usuarios', 'mensualidad', 'vence_el'])->all()
                 + ['dia_vencimiento' => isset($datos['vence_el']) ? Carbon::parse($datos['vence_el'])->day : null],
             ['name' => $datos['admin_name'], 'email' => $datos['admin_email'], 'password' => $datos['admin_password']]
         );
@@ -57,7 +59,7 @@ class EstudioController extends Controller
 
     public function edit(Estudio $registro): View
     {
-        return view('plataforma.estudios.edit', ['estudio' => $registro]);
+        return view('plataforma.estudios.edit', ['estudio' => $registro, 'planes' => $this->planes($registro)]);
     }
 
     public function update(Request $request, Estudio $registro): RedirectResponse
@@ -90,6 +92,14 @@ class EstudioController extends Controller
             ->with('success', 'Estudio actualizado correctamente.');
     }
 
+    // Los que se ofrecen, más el que ya tenga el estudio aunque no se ofrezca más.
+    private function planes(?Estudio $estudio = null): Collection
+    {
+        return Plan::where('activo', true)
+            ->when($estudio?->plan_id, fn ($q, $id) => $q->orWhere('id', $id))
+            ->orderBy('mensualidad')->get();
+    }
+
     // Lo que está por guardarse, legible: ['Mensualidad' => ['150.00', '200.00']].
     private function cambios(Estudio $estudio): array
     {
@@ -102,7 +112,11 @@ class EstudioController extends Controller
             default                             => $valor === null ? null : (string) $valor,
         };
 
-        return collect($etiquetas)
+        $plan = $estudio->isDirty('plan_id')
+            ? ['Plan' => [Plan::find($estudio->getOriginal('plan_id'))?->nombre, Plan::find($estudio->plan_id)?->nombre]]
+            : [];
+
+        return $plan + collect($etiquetas)
             ->filter(fn ($etiqueta, $campo) => $estudio->isDirty($campo))
             ->mapWithKeys(fn ($etiqueta, $campo) => [$etiqueta => [$texto($estudio->getOriginal($campo)), $texto($estudio->{$campo})]])
             ->all();
@@ -115,6 +129,7 @@ class EstudioController extends Controller
             'slug'     => ['required', 'string', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('estudios', 'slug')->ignore($estudio)],
             'email'    => 'nullable|email|max:150',
             'telefono' => 'nullable|string|max:50',
+            'plan_id' => ['nullable', Rule::exists('planes', 'id')->where(fn ($q) => $q->where('activo', true)->orWhere('id', $estudio?->plan_id))],
             'max_usuarios' => 'nullable|integer|min:1|max:10000',
             'mensualidad' => 'nullable|numeric|min:0|max:999999',
             'vence_el' => 'nullable|date|after:2020-01-01|before:2100-01-01',

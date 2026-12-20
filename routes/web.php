@@ -20,6 +20,7 @@ use App\Http\Controllers\Plataforma\EstudioController;
 use App\Http\Controllers\Plataforma\IngresoController;
 use App\Http\Controllers\Plataforma\NotificacionPagoController;
 use App\Http\Controllers\Plataforma\PagoEstudioController;
+use App\Http\Controllers\Plataforma\PlanController;
 use App\Http\Controllers\Plataforma\RegistroController;
 use App\Http\Controllers\Plataforma\SeguridadController;
 use App\Http\Controllers\RastreoController;
@@ -127,6 +128,10 @@ Route::middleware(['auth', 'superadmin'])->group(function () {
         Route::get('ingresos', [IngresoController::class, 'index'])->name('ingresos');
         Route::get('cobro', [DatosCobroController::class, 'edit'])->name('cobro.edit');
         Route::put('cobro', [DatosCobroController::class, 'update'])->name('cobro.update');
+
+        Route::resource('planes', PlanController::class)
+            ->parameters(['planes' => 'plan'])
+            ->only(['index', 'create', 'store', 'edit', 'update']);
 
         Route::get('estudios/{registro}/pagos', [PagoEstudioController::class, 'index'])->name('estudios.pagos.index');
         Route::post('estudios/{registro}/pagos', [PagoEstudioController::class, 'store'])->name('estudios.pagos.store');

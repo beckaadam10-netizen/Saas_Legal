@@ -31,6 +31,21 @@
         @error('telefono')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
 </div>
+@if($planes->isNotEmpty())
+<div>
+    <label for="plan_id" class="block text-sm font-medium text-gray-700 mb-1">Plan</label>
+    <select name="plan_id" id="plan_id" class="{{ $input }}">
+        <option value="">Sin plan</option>
+        @foreach($planes as $plan)
+        <option value="{{ $plan->id }}" data-mensualidad="{{ $plan->mensualidad }}" data-usuarios="{{ $plan->max_usuarios }}" {{ old('plan_id', $estudio?->plan_id) == $plan->id ? 'selected' : '' }}>
+            {{ $plan->nombre }} · Bs {{ number_format($plan->mensualidad, 2) }} · {{ $plan->max_usuarios ? "{$plan->max_usuarios} usuario(s)" : 'sin límite' }}
+        </option>
+        @endforeach
+    </select>
+    <p class="text-xs text-gray-400 mt-1">Completa la mensualidad y el límite. Podés cambiarlos si le das una condición especial a este estudio.</p>
+    @error('plan_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+</div>
+@endif
 <div>
     <label for="max_usuarios" class="block text-sm font-medium text-gray-700 mb-1">Límite de usuarios</label>
     <input type="number" name="max_usuarios" id="max_usuarios" min="1" max="10000" value="{{ old('max_usuarios', $estudio?->max_usuarios) }}" placeholder="Sin límite" class="{{ $input }}">
@@ -59,6 +74,13 @@
 
 @push('scripts')
 <script>
+    document.getElementById('plan_id')?.addEventListener('change', (e) => {
+        const plan = e.target.selectedOptions[0];
+        if (! plan.value) return;
+        document.getElementById('mensualidad').value  = plan.dataset.mensualidad;
+        document.getElementById('max_usuarios').value = plan.dataset.usuarios;
+    });
+
     (() => {
         const nombre = document.getElementById('nombre');
         const slug   = document.getElementById('slug');
