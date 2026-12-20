@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Scopes\EstudioScope;
+use App\Support\EstudioActual;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -77,6 +78,18 @@ class Estudio extends Model
     public function habilitado(): bool
     {
         return $this->activo && ! $this->suspendidoPorFaltaDePago();
+    }
+
+    // Al sacar a alguien de un estudio suspendido por falta de pago: si es el administrador
+    // (ya puso bien su contraseña), el login le muestra cómo pagar.
+    public static function ofrecerPagoEnLogin(User $user): void
+    {
+        $estudio = $user->estudio;
+
+        if ($estudio?->activo && $estudio->suspendidoPorFaltaDePago()
+            && EstudioActual::ejecutar($estudio, fn () => $user->esAdmin())) {
+            session()->flash('pagar_estudio_id', $estudio->id);
+        }
     }
 
     // suspendido (a mano) | impago | vencido | por_vencer | al_dia | sin_vencimiento

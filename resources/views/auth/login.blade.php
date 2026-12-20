@@ -39,6 +39,14 @@
         <script type="application/ld+json">{!! json_encode($datosEstructurados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     @endpush
 
+    @if($estudioImpago = session('pagar_estudio_id') ? \App\Models\Estudio::find(session('pagar_estudio_id')) : null)
+    <div class="mb-6 pb-6 border-b">
+        <h2 class="text-center font-semibold text-gray-800">{{ $estudioImpago->nombre }}: cuenta suspendida</h2>
+        <p class="text-center text-sm text-gray-600 mt-1 mb-4">La mensualidad venció el {{ $estudioImpago->vence_el?->format('d/m/Y') }}. Tus datos están guardados: se reactiva al confirmar el pago.</p>
+        @include('partials.pagar-mensualidad', ['estudio' => $estudioImpago])
+    </div>
+    @endif
+
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Estudio;
 use App\Support\EstudioActual;
 use Closure;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class EstablecerEstudio
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
+            Estudio::ofrecerPagoEnLogin($user);
 
             return redirect()->route('login')->withErrors([
                 'email' => 'La cuenta de tu estudio está suspendida. Si sos quien la administra, comunicate con Metaline Legal para reactivarla.',

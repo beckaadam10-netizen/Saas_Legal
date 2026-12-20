@@ -14,6 +14,7 @@ use App\Http\Controllers\ExpedienteController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\GastoCobroController;
 use App\Http\Controllers\ParametroController;
+use App\Http\Controllers\Plataforma\DatosCobroController;
 use App\Http\Controllers\Plataforma\EstudioController;
 use App\Http\Controllers\Plataforma\PagoEstudioController;
 use App\Http\Controllers\RastreoController;
@@ -85,6 +86,9 @@ Route::middleware(['auth', 'superadmin'])->group(function () {
             ->parameters(['estudios' => 'registro'])
             ->only(['index', 'create', 'store', 'edit', 'update']);
 
+        Route::get('cobro', [DatosCobroController::class, 'edit'])->name('cobro.edit');
+        Route::put('cobro', [DatosCobroController::class, 'update'])->name('cobro.update');
+
         Route::get('estudios/{registro}/pagos', [PagoEstudioController::class, 'index'])->name('estudios.pagos.index');
         Route::post('estudios/{registro}/pagos', [PagoEstudioController::class, 'store'])->name('estudios.pagos.store');
         Route::delete('estudios/{registro}/pagos/{pago}', [PagoEstudioController::class, 'destroy'])->name('estudios.pagos.destroy');
@@ -104,6 +108,9 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])
          ->middleware('permission:dashboard.ver')
          ->name('dashboard');
+
+    // Cómo pagar la mensualidad: solo el administrador del estudio (se controla adentro).
+    Route::get('mensualidad', [DatosCobroController::class, 'mensualidad'])->name('mensualidad');
 
     // ── Módulos ────────────────────────────────────────────────────────
     // Clientes

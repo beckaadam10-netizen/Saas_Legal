@@ -159,6 +159,10 @@
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.estudios.*') ? 'active' : '' }}">
                 <i class="fas fa-building-columns w-5 text-center"></i> Estudios
             </a>
+            <a href="{{ route('plataforma.cobro.edit') }}" title="Datos de cobro"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.cobro.*') ? 'active' : '' }}">
+                <i class="fas fa-qrcode w-5 text-center"></i> Datos de cobro
+            </a>
             <a href="{{ route('respaldos.index') }}" title="Respaldos"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('respaldos.*') ? 'active' : '' }}">
                 <i class="fas fa-database w-5 text-center"></i> Respaldos

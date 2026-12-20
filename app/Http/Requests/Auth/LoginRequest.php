@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\Cliente;
+use App\Models\Estudio;
 use App\Support\EstudioActual;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -84,6 +85,7 @@ class LoginRequest extends FormRequest
         }
 
         if (! Auth::user()->es_superadmin && ! Auth::user()->estudio?->habilitado()) {
+            Estudio::ofrecerPagoEnLogin(Auth::user());
             Auth::logout();
 
             throw ValidationException::withMessages([

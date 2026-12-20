@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\DatosCobro;
 use App\Models\Estudio;
 use App\Models\PagoEstudio;
 use App\Models\Rol;
@@ -9,7 +10,9 @@ use App\Models\User;
 use App\Services\CrearEstudio;
 use App\Support\EstudioActual;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MensualidadTest extends TestCase
@@ -183,6 +186,79 @@ class MensualidadTest extends TestCase
         $this->actingAs($this->super)->post('/plataforma/estudios', ['nombre' => 'Nuevo', 'slug' => 'nuevo', 'mensualidad' => 99.5, 'vence_el' => '2027-03-31',
             'admin_name' => 'N', 'admin_email' => 'n@nuevo.test', 'admin_password' => 'clave-segura', 'admin_password_confirmation' => 'clave-segura'])->assertSessionHasNoErrors();
         $this->assertDatabaseHas('estudios', ['slug' => 'nuevo', 'dia_vencimiento' => 31, 'mensualidad' => 99.5]);
+    }
+
+    private function cargarQr(array $datos = [])
+    {
+        return $this->actingAs($this->super)->put('/plataforma/cobro', $datos + [
+            'qr' => UploadedFile::fake()->image('qr.png', 300, 300), 'instrucciones' => 'Cuenta 123-456', 'whatsapp' => '70000000',
+        ]);
+    }
+
+    public function test_el_superadmin_carga_cambia_y_quita_el_qr(): void
+    {
+        Storage::fake('local');
+        $this->cargarQr()->assertSessionHasNoErrors();
+        $primero = DatosCobro::actual()->qr;
+        Storage::disk('local')->assertExists($primero);
+        $this->get('/plataforma/cobro')->assertOk()->assertSee('data:image/png;base64,', false);
+
+        // Guardar sin elegir archivo conserva el QR; subir otro reemplaza al anterior.
+        $this->put('/plataforma/cobro', ['instrucciones' => 'Otra'])->assertSessionHasNoErrors();
+        $this->assertSame($primero, DatosCobro::actual()->qr);
+        $this->cargarQr();
+        Storage::disk('local')->assertMissing($primero);
+        $this->put('/plataforma/cobro', ['quitar_qr' => 1])->assertSessionHasNoErrors();
+        $this->assertNull(DatosCobro::actual()->qr);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+        $this->assertSame(1, DatosCobro::count());
+
+        $this->cargarQr(['qr' => UploadedFile::fake()->create('virus.svg', 10, 'image/svg+xml')])->assertSessionHasErrors('qr');
+        $this->cargarQr(['whatsapp' => 'abc'])->assertSessionHasErrors('whatsapp');
+        $this->actingAs($this->admin())->get('/plataforma/cobro')->assertForbidden();
+        $this->put('/plataforma/cobro', ['instrucciones' => 'Mi cuenta'])->assertForbidden();
+    }
+
+    public function test_el_administrador_ve_como_pagar(): void
+    {
+        Storage::fake('local');
+        $this->vence('2027-03-15');
+        $this->hoy('2027-03-10');
+        $this->actingAs($this->admin())->get('/mensualidad')->assertOk()->assertSee('Comunicate con Metaline Legal');
+
+        $this->cargarQr();
+        $this->actingAs($this->admin())->get('/expedientes')->assertSee('Pagar ahora');
+        $this->get('/mensualidad')->assertOk()->assertSee('data:image/png;base64,', false)->assertSee('Cuenta 123-456')->assertSee('wa.me/59170000000')->assertSee('Bs 150.00');
+
+        $pasante = EstudioActual::ejecutar($this->estudio, fn () => User::create(['name' => 'P', 'email' => 'p@estudio.test', 'password' => 'clave-segura', 'activo' => true,
+            'role_id' => Rol::where('nombre', 'Pasante')->value('id')]));
+        $this->actingAs($pasante)->get('/mensualidad')->assertForbidden();
+    }
+
+    public function test_el_administrador_suspendido_ve_el_qr_en_el_login(): void
+    {
+        Storage::fake('local');
+        $this->cargarQr();
+        $this->post('/logout');
+        EstudioActual::ejecutar($this->estudio, fn () => User::create(['name' => 'P', 'email' => 'p@estudio.test', 'password' => 'clave-segura', 'activo' => true,
+            'role_id' => Rol::where('nombre', 'Pasante')->value('id')]));
+        $this->vence('2027-03-15');
+        $this->hoy('2027-03-25');
+        $entrar = fn (string $email, string $clave) => $this->from('/login')->followingRedirects()->post('/login', ['email' => $email, 'password' => $clave]);
+
+        $entrar('admin@estudio.test', 'mala')->assertOk()->assertDontSee('Cuenta 123-456');
+        $entrar('p@estudio.test', 'clave-segura')->assertOk()->assertSee('suspendida')->assertDontSee('Cuenta 123-456');
+        $entrar('admin@estudio.test', 'clave-segura')->assertOk()->assertSee('Cuenta 123-456')->assertSee('data:image/png;base64,', false);
+        $this->assertGuest();
+        $this->get('/login')->assertDontSee('Cuenta 123-456');
+
+        // También si la suspensión lo agarra con la sesión abierta.
+        $this->actingAs($this->admin())->followingRedirects()->get('/expedientes')->assertSee('Cuenta 123-456');
+        $this->assertGuest();
+
+        // Suspendido a mano: no se le ofrece pagar.
+        $this->estudio->refresh()->update(['activo' => false]);
+        $entrar('admin@estudio.test', 'clave-segura')->assertSee('suspendida')->assertDontSee('Cuenta 123-456');
     }
 
     public function test_un_pago_no_reactiva_lo_que_se_suspendio_a_mano(): void

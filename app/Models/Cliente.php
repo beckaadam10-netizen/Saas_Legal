@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\PerteneceAEstudio;
+use App\Support\Telefono;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -82,17 +83,7 @@ class Cliente extends Model
     // Teléfono normalizado para enlaces wa.me: solo dígitos, con código de país (591) si falta.
     public function getTelefonoWhatsappAttribute(): ?string
     {
-        if (! $this->telefono) {
-            return null;
-        }
-
-        $digitos = preg_replace('/\D+/', '', $this->telefono);
-
-        if (strlen($digitos) === 8) {
-            $digitos = '591' . $digitos;
-        }
-
-        return $digitos ?: null;
+        return Telefono::whatsapp($this->telefono);
     }
 
     // "ABCD-EFGH-JKMN"
