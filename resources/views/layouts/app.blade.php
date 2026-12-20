@@ -159,6 +159,10 @@
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.estudios.*') ? 'active' : '' }}">
                 <i class="fas fa-building-columns w-5 text-center"></i> Estudios
             </a>
+            <a href="{{ route('plataforma.ingresos') }}" title="Ingresos"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.ingresos') ? 'active' : '' }}">
+                <i class="fas fa-chart-column w-5 text-center"></i> Ingresos
+            </a>
             <a href="{{ route('plataforma.cobro.edit') }}" title="Datos de cobro"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.cobro.*') ? 'active' : '' }}">
                 <i class="fas fa-qrcode w-5 text-center"></i> Datos de cobro
@@ -173,6 +177,20 @@
             <a href="{{ route('dashboard') }}" title="Panel de Control"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('dashboard') ? 'active' : '' }}">
                 <i class="fas fa-chart-pie w-5 text-center"></i> Panel de Control
+            </a>
+            @endif
+
+            @if(\App\Services\AgendaRecordatorios::puedeVer($u))
+            @php
+                // Vencido, hoy o mañana.
+                $urgentes = app(\App\Services\AgendaRecordatorios::class)->para($u, 1)->count();
+            @endphp
+            <a href="{{ route('recordatorios.index') }}" title="Recordatorios"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('recordatorios.*') ? 'active' : '' }}">
+                <i class="fas fa-bell w-5 text-center"></i> Recordatorios
+                @if($urgentes)
+                <span class="ml-auto bg-amber-400 text-gray-900 text-xs font-bold rounded-full px-2 py-0.5" title="Vencidos, de hoy o de mañana">{{ $urgentes }}</span>
+                @endif
             </a>
             @endif
 

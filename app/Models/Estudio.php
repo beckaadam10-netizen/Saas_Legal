@@ -41,10 +41,12 @@ class Estudio extends Model
         'vence_el',
         'dia_vencimiento',
         'activo',
+        'recordatorios_email',
     ];
 
     protected $casts = [
         'activo' => 'boolean',
+        'recordatorios_email' => 'boolean',
         'max_usuarios' => 'integer',
         'mensualidad' => 'decimal:2',
         'vence_el' => 'date',

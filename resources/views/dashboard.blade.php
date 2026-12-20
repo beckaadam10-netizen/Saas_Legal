@@ -45,6 +45,22 @@
     </div>
 </div>
 
+@if($recordatorios !== null)
+<div class="bg-white rounded-xl shadow-sm mb-6">
+    <div class="flex items-center justify-between p-5 border-b">
+        <h3 class="font-semibold text-gray-700"><i class="fas fa-bell text-brand-600 mr-2"></i> Próximos 7 días</h3>
+        <a href="{{ route('recordatorios.index') }}" class="text-xs text-brand-700 hover:underline">Ver todo{{ $recordatorios->count() > 5 ? " ({$recordatorios->count()})" : '' }}</a>
+    </div>
+    <div class="divide-y divide-gray-100">
+        @forelse($recordatorios->take(5) as $r)
+            @include('recordatorios._item')
+        @empty
+        <p class="px-5 py-6 text-center text-sm text-gray-400">No hay audiencias ni plazos próximos.</p>
+        @endforelse
+    </div>
+</div>
+@endif
+
 <div class="grid grid-cols-1 {{ $actividad_reciente !== null ? 'lg:grid-cols-2' : '' }} gap-6 mb-6">
 
     @if($actividad_reciente !== null)

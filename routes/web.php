@@ -16,8 +16,10 @@ use App\Http\Controllers\GastoCobroController;
 use App\Http\Controllers\ParametroController;
 use App\Http\Controllers\Plataforma\DatosCobroController;
 use App\Http\Controllers\Plataforma\EstudioController;
+use App\Http\Controllers\Plataforma\IngresoController;
 use App\Http\Controllers\Plataforma\PagoEstudioController;
 use App\Http\Controllers\RastreoController;
+use App\Http\Controllers\RecordatorioController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\RespaldoController;
 use App\Http\Controllers\RolController;
@@ -86,6 +88,7 @@ Route::middleware(['auth', 'superadmin'])->group(function () {
             ->parameters(['estudios' => 'registro'])
             ->only(['index', 'create', 'store', 'edit', 'update']);
 
+        Route::get('ingresos', [IngresoController::class, 'index'])->name('ingresos');
         Route::get('cobro', [DatosCobroController::class, 'edit'])->name('cobro.edit');
         Route::put('cobro', [DatosCobroController::class, 'update'])->name('cobro.update');
 
@@ -111,6 +114,10 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
 
     // Cómo pagar la mensualidad: solo el administrador del estudio (se controla adentro).
     Route::get('mensualidad', [DatosCobroController::class, 'mensualidad'])->name('mensualidad');
+
+    // Audiencias y plazos próximos (cada uno ve según sus permisos; se controla adentro).
+    Route::get('recordatorios', [RecordatorioController::class, 'index'])->name('recordatorios.index');
+    Route::put('recordatorios', [RecordatorioController::class, 'configurar'])->name('recordatorios.configurar');
 
     // ── Módulos ────────────────────────────────────────────────────────
     // Clientes

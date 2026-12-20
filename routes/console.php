@@ -16,3 +16,7 @@ Schedule::command('bitacora:limpiar')->daily();
 // Respaldo diario de la base y los documentos (se conservan 14 días). Sin cron queda el
 // botón "Crear respaldo ahora" en la página Respaldos.
 Schedule::command('respaldo:crear')->dailyAt('03:00');
+
+// Audiencias y plazos próximos, a primera hora. Sin cron (o sin correo configurado) quedan
+// los avisos dentro del sistema.
+Schedule::command('recordatorios:enviar')->dailyAt('07:00');

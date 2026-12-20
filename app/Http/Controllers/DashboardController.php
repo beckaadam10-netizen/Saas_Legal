@@ -10,6 +10,7 @@ use App\Models\Expediente;
 use App\Models\Gasto;
 use App\Models\Tramite;
 use App\Models\User;
+use App\Services\AgendaRecordatorios;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -38,12 +39,17 @@ class DashboardController extends Controller
             ? Bitacora::with('usuario')->orderByDesc('created_at')->take(5)->get()
             : null;
 
+        $recordatorios = AgendaRecordatorios::puedeVer($request->user())
+            ? app(AgendaRecordatorios::class)->para($request->user())
+            : null;
+
         return view('dashboard', compact(
             'stats',
             'resumen_financiero',
             'clientes_deuda',
             'gastos_pasantes',
-            'actividad_reciente'
+            'actividad_reciente',
+            'recordatorios'
         ));
     }
 
