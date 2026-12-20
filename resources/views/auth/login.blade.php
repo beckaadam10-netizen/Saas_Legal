@@ -47,14 +47,14 @@
 
         <!-- Email o Nombre/DNI -->
         <div>
-            <x-input-label for="email" :value="$portal ? 'Email (staff) o Nombre completo / C.I/NIT (clientes)' : 'Email'" />
+            <x-input-label for="email" :value="$portal ? 'C.I/NIT (clientes) o email (personal)' : 'Email'" />
             <x-text-input id="email" class="block mt-1 w-full" type="text" name="email" :value="old('email')" required autofocus autocomplete="username" />
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
         <!-- Password -->
         <div class="mt-4" x-data="{ mostrar: false }">
-            <x-input-label for="password" :value="$portal ? 'Contraseña (los clientes: su C.I/NIT)' : 'Contraseña'" />
+            <x-input-label for="password" value="Contraseña" />
 
             <div class="relative">
                 <x-text-input id="password" class="block mt-1 w-full pr-10"
@@ -88,6 +88,9 @@
     </form>
 
     <div class="mt-6 pt-4 border-t text-center">
+        @if($portal)
+        <p class="text-xs text-gray-500 mb-3">¿Es tu primera vez o te olvidaste la contraseña? Pedile a tu estudio un enlace de acceso.</p>
+        @endif
         <a href="{{ $portal ? route('rastreo.index') : route('rastreo.elegir') }}" class="text-sm text-gray-600 hover:text-gray-900 underline">
             ¿Querés consultar el estado de tu trámite sin iniciar sesión?
         </a>

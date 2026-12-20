@@ -35,7 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // navegador la mostraba desde caché) la búsqueda fallaba con "419 Page Expired".
         // Lo protege el throttle de la ruta.
         $middleware->validateCsrfTokens(except: [
-            'e/*/rastreo',
+            'estudio/*/rastreo',
         ]);
 
         // La página Respaldos la lee desde JS para saber que la descarga terminó; solo

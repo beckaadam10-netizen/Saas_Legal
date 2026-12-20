@@ -13,11 +13,27 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PerteneceAEstudio;
+
+    public const DIAS_ENLACE_ACCESO = 7;
+
+    // Cuando un cliente cambia su contraseña, por la vía que sea, su acceso queda activado y
+    // el enlace que tuviera pendiente deja de servir.
+    protected static function booted(): void
+    {
+        static::updating(function (User $user) {
+            if ($user->esCliente() && $user->isDirty('password')) {
+                $user->acceso_activado_at = now();
+                $user->acceso_token = null;
+                $user->acceso_vence_at = null;
+            }
+        });
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -41,6 +57,7 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
+        'acceso_token',
     ];
 
     /**
@@ -55,6 +72,8 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'activo' => 'boolean',
             'es_superadmin' => 'boolean',
+            'acceso_vence_at' => 'datetime',
+            'acceso_activado_at' => 'datetime',
         ];
     }
 
@@ -130,9 +149,31 @@ class User extends Authenticatable implements MustVerifyEmail
         return $ultimoHasta ? $ultimoHasta->copy()->addDay()->startOfDay() : null;
     }
 
-    // Cuenta de acceso de un cliente: usuario = su nombre completo, contraseña = su DNI.
-    // La crea si todavía no existe, o la resincroniza con los datos actuales del cliente
-    // si ya existía (ej. le cambiaron el nombre). Rol siempre "Cliente".
+    // Crea un enlace de un solo uso para que el cliente elija su contraseña y devuelve su
+    // token. En la base queda solo el hash. Uno nuevo anula el anterior.
+    public function generarEnlaceDeAcceso(): string
+    {
+        $token = Str::random(48);
+
+        $this->acceso_token = hash('sha256', $token);
+        $this->acceso_vence_at = now()->addDays(self::DIAS_ENLACE_ACCESO);
+        $this->save();
+
+        return $token;
+    }
+
+    public static function porEnlaceDeAcceso(string $token): ?self
+    {
+        return static::where('acceso_token', hash('sha256', $token))
+            ->where('acceso_vence_at', '>', now())
+            ->where('activo', true)
+            ->whereHas('cliente', fn ($q) => $q->activos())
+            ->first();
+    }
+
+    // Cuenta de acceso de un cliente. La crea si todavía no existe (con una contraseña al
+    // azar que nadie conoce: el cliente elige la suya con generarEnlaceDeAcceso()), o la
+    // resincroniza con sus datos actuales si ya existía. Rol siempre "Cliente".
     public static function paraCliente(Cliente $cliente): self
     {
         $rolCliente = Rol::where('nombre', 'Cliente')->first();
@@ -140,7 +181,9 @@ class User extends Authenticatable implements MustVerifyEmail
         $user = static::firstOrNew(['cliente_id' => $cliente->id]);
         $user->name = $cliente->nombre_completo;
         $user->email = static::emailParaCliente($cliente, $user->id);
-        $user->password = Hash::make($cliente->dni);
+        if (! $user->exists) {
+            $user->password = Hash::make(Str::random(40));
+        }
         $user->role_id = $rolCliente?->id;
         $user->activo = $user->exists ? $user->activo : true;
         $user->email_verified_at = $user->email_verified_at ?? now();
@@ -151,7 +194,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     // El email de usuario es único en todo el sistema. Si el del cliente ya lo usa otra
     // cuenta (ej. es cliente de dos estudios), se le arma uno interno: igual entra con su
-    // nombre o DNI desde la página de su estudio.
+    // DNI desde la página de su estudio.
     private static function emailParaCliente(Cliente $cliente, ?int $userId): string
     {
         $enUso = $cliente->email && static::withoutGlobalScope(EstudioScope::class)

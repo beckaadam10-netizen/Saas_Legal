@@ -138,8 +138,7 @@ class Seguimiento extends Model
     }
 
     // Link de WhatsApp con el detalle de esta actuación y, debajo, el link de rastreo
-    // público ya cargado con nombre y DNI del cliente (para que no tenga que volver a
-    // tipearlos al abrirlo). Null si el cliente no tiene teléfono cargado.
+    // público ya cargado con el código de consulta del cliente. Null si el cliente no tiene teléfono cargado.
     public function getWhatsappUrlRevisionAttribute(): ?string
     {
         $cliente = $this->cliente;
@@ -148,7 +147,7 @@ class Seguimiento extends Model
             return null;
         }
 
-        $linkRastreo = route('rastreo.index', ['nombre' => $cliente->nombre_completo, 'dni' => $cliente->dni]);
+        $linkRastreo = $cliente->enlace_consulta;
 
         $texto = "Hola {$cliente->nombre_completo}, te compartimos el seguimiento realizado en tu caso el "
             . $this->fecha_actuacion->format('d/m/Y') . ": \"{$this->titulo}\".";

@@ -24,7 +24,7 @@ class EstudioActual
     {
         self::instancia()->estudio = $estudio;
 
-        // Así route('rastreo.index') y demás rutas /e/{estudio}/... se arman solas.
+        // Así route('rastreo.index') y demás rutas /estudio/{estudio}/... se arman solas.
         URL::defaults(['estudio' => $estudio?->slug]);
     }
 

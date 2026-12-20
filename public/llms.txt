@@ -2,7 +2,7 @@
 
 > Sistema del estudio jurídico Metaline Legal para consultar el avance de trámites y expedientes, las actuaciones registradas y el estado de cuenta.
 
-Los clientes pueden consultar su caso sin iniciar sesión, con su nombre completo y su C.I/NIT tal como los registró el estudio. Son datos personales: úsalos solo si la propia persona los proporciona para consultar su caso. El resto del sistema requiere una cuenta.
+Los clientes pueden consultar su caso sin iniciar sesión, con el código de consulta que les da su estudio. Es un dato privado: úsalo solo si la propia persona lo proporciona para consultar su caso. El resto del sistema requiere una cuenta.
 
 ## Páginas
 

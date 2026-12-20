@@ -12,10 +12,9 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
-// Consulta pública (sin login) para que un cliente vea el estado de su trámite
-// o expediente ingresando su nombre y DNI, al estilo "rastree su envío". Nunca
-// expone datos de otros clientes: el DNI es la clave real de búsqueda (único por estudio),
-// el nombre es solo un segundo factor de verificación.
+// Consulta pública (sin login) para que un cliente vea el estado de sus trámites y
+// expedientes con su código de consulta, al estilo "rastree su envío". El código es privado y
+// al azar: el nombre y el DNI no sirven, porque los puede conocer cualquiera.
 class RastreoController extends Controller
 {
     // /rastreo a secas no dice de qué estudio es el cliente: se le pide el código.
@@ -30,13 +29,16 @@ class RastreoController extends Controller
         return view('rastreo-elegir', ['noEncontrado' => $slug !== '']);
     }
 
-    // Cuando el link trae nombre y DNI (ej. el que se manda por WhatsApp desde el
-    // reporte de pasantes), busca directo, sin que el cliente tenga que volver a
-    // tipearlos.
+    // Los enlaces que manda el estudio por WhatsApp ya traen el código.
     public function index(Request $request): View
     {
-        if ($request->filled('nombre') && $request->filled('dni')) {
+        if ($request->filled('codigo')) {
             return $this->buscar($request);
+        }
+
+        // Enlaces anteriores, con nombre y DNI: ya no alcanzan para ver un caso.
+        if ($request->filled('dni')) {
+            return view('welcome', ['error' => 'Este enlace ya no funciona. Pedile a tu estudio el enlace nuevo.']);
         }
 
         return view('welcome');
@@ -44,17 +46,14 @@ class RastreoController extends Controller
 
     public function buscar(Request $request): View
     {
-        $request->validate([
-            'nombre' => ['required', 'string', 'max:150'],
-            'dni'    => ['required', 'string', 'max:50'],
-        ]);
+        $request->validate(['codigo' => ['required', 'string', 'max:30']]);
 
-        $mensajeError = 'No encontramos ningún trámite ni expediente con esos datos. Verificá el nombre y el DNI, o contactá al estudio.';
+        // Se acepta en minúsculas, con o sin guiones.
+        $codigo  = preg_replace('/[^A-Z0-9]/', '', mb_strtoupper($request->codigo));
+        $cliente = Cliente::activos()->where('codigo_consulta', $codigo)->first();
 
-        $cliente = Cliente::activos()->where('dni', trim($request->dni))->first();
-
-        if (! $cliente || ! $this->nombreCoincide($request->nombre, $cliente->nombre_completo)) {
-            return view('welcome', ['error' => $mensajeError]);
+        if (! $cliente) {
+            return view('welcome', ['error' => 'No encontramos ese código. Revisalo o pedíselo a tu estudio.']);
         }
 
         $registros = $this->registrosDelCliente($cliente);
@@ -82,8 +81,7 @@ class RastreoController extends Controller
             'registro'      => $registro,
             'etapas'        => $etapas,
             'pendientesPorActuacion' => $this->pendientesPorActuacion($registro->modelo),
-            'nombreBuscado' => $request->nombre,
-            'dniBuscado'    => $request->dni,
+            'codigoBuscado' => $cliente->codigo_consulta_legible,
         ]);
     }
 
@@ -116,13 +114,6 @@ class RastreoController extends Controller
             ]);
 
         return $tramites->concat($expedientes)->sortByDesc('fecha_orden')->values();
-    }
-
-    private function nombreCoincide(string $nombreIngresado, string $nombreReal): bool
-    {
-        $normalizar = fn (string $t) => trim(preg_replace('/\s+/', ' ', mb_strtolower($t)));
-
-        return $normalizar($nombreIngresado) === $normalizar($nombreReal);
     }
 
     // Arma la línea de tiempo a partir del historial real de "Cambio de estado"

@@ -44,8 +44,16 @@
 
 <div id="panel-usuarios" class="hidden mb-6">
     <div class="flex items-center justify-between mb-3">
-        <h3 class="font-semibold text-gray-700">Usuarios</h3>
-        @if(auth()->user()->puede('administracion', 'crear'))
+        <div>
+            <h3 class="font-semibold text-gray-700">Usuarios</h3>
+            @if($estudio->max_usuarios)
+            <p class="text-xs {{ $estudio->tieneCupo() ? 'text-gray-500' : 'text-amber-700' }}">
+                {{ $estudio->personalActivo()->count() }} de {{ $estudio->max_usuarios }} usuarios activos de tu plan (los clientes no cuentan).
+                @unless($estudio->tieneCupo()) Para agregar otro, desactivá uno o pedí ampliar tu plan. @endunless
+            </p>
+            @endif
+        </div>
+        @if(auth()->user()->puede('administracion', 'crear') && $estudio->tieneCupo())
         <button type="button" onclick="abrirModal('modal-usuario-nuevo')"
            class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-medium flex items-center gap-2">
             <i class="fas fa-plus"></i> Nuevo Usuario

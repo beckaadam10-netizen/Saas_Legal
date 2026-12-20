@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Permiso;
 use App\Models\Rol;
 use App\Models\User;
+use App\Support\EstudioActual;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -24,6 +25,6 @@ class AdministracionController extends Controller
         $permisos         = Permiso::orderBy('nombre')->get();
         $modulosPermisos  = Permiso::agrupadosPorModulo();
 
-        return view('administracion.index', compact('usuarios', 'roles', 'permisos', 'modulosPermisos', 'rolesFiltro'));
+        return view('administracion.index', compact('usuarios', 'roles', 'permisos', 'modulosPermisos', 'rolesFiltro') + ['estudio' => EstudioActual::get()]);
     }
 }

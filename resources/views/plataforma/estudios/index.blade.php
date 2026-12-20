@@ -34,7 +34,7 @@
                 <td class="px-4 py-3">
                     <code class="text-xs text-gray-600">{{ route('portal.login', ['estudio' => $estudio->slug]) }}</code>
                 </td>
-                <td class="px-4 py-3 text-right">{{ $estudio->usuarios_count }}</td>
+                <td class="px-4 py-3 text-right"><span class="{{ $estudio->max_usuarios && $estudio->personal_activo_count >= $estudio->max_usuarios ? 'text-amber-700 font-semibold' : '' }}">{{ $estudio->personal_activo_count }}{{ $estudio->max_usuarios ? " / {$estudio->max_usuarios}" : '' }}</span></td>
                 <td class="px-4 py-3 text-right">{{ $estudio->clientes_count }}</td>
                 <td class="px-4 py-3 text-right">{{ $estudio->expedientes_count }}</td>
                 <td class="px-4 py-3 text-right">{{ $estudio->tramites_count }}</td>

@@ -1,11 +1,11 @@
 <?php
 
 use App\Http\Controllers\AbogadoController;
+use App\Http\Controllers\AccesoClienteController;
 use App\Http\Controllers\ActualizacionExpedienteController;
 use App\Http\Controllers\AdministracionController;
 use App\Http\Controllers\AudienciaController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
-use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BitacoraController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\CobroController;
@@ -50,15 +50,17 @@ if (! function_exists('recursoConPermisos')) {
     }
 }
 
-// ── Rastreo público (sin login): estado del trámite por nombre + DNI ──────
-// Cada estudio tiene sus páginas públicas en /e/{estudio}/...: el DNI y el nombre de un
-// cliente solo se buscan dentro de ese estudio.
+// ── Rastreo público (sin login): estado del trámite por código ────────────
+// Cada estudio tiene sus páginas públicas en /estudio/{estudio}/...: los clientes solo se buscan
+// dentro de ese estudio.
 Route::get('/rastreo', [RastreoController::class, 'elegirEstudio'])->name('rastreo.elegir');
 
-Route::prefix('e/{estudio}')->middleware('portal')->group(function () {
+Route::prefix('estudio/{estudio}')->middleware('portal')->group(function () {
     Route::get('/', fn () => redirect()->route('portal.login'));
 
-    Route::get('rastreo', [RastreoController::class, 'index'])->name('rastreo.index');
+    Route::get('rastreo', [RastreoController::class, 'index'])
+        ->middleware('throttle:30,1')
+        ->name('rastreo.index');
     Route::post('rastreo', [RastreoController::class, 'buscar'])
         ->middleware('throttle:10,1')
         ->name('rastreo.buscar');
@@ -66,8 +68,12 @@ Route::prefix('e/{estudio}')->middleware('portal')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('portal.login');
         Route::post('login', [AuthenticatedSessionController::class, 'store']);
-        Route::get('registro', [RegisteredUserController::class, 'create'])->name('portal.register');
-        Route::post('registro', [RegisteredUserController::class, 'store']);
+    });
+
+    // Enlace de un solo uso con el que el cliente elige su contraseña.
+    Route::middleware('throttle:20,1')->group(function () {
+        Route::get('acceso/{token}', [AccesoClienteController::class, 'elegir'])->name('portal.acceso');
+        Route::post('acceso/{token}', [AccesoClienteController::class, 'guardar']);
     });
 });
 
@@ -101,6 +107,13 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
     Route::get('clientes/{cliente}/estado-cuenta/pdf', [ClienteController::class, 'estadoCuentaPdf'])
          ->middleware('permission:gastos_cobros.ver')
          ->name('clientes.estado-cuenta.pdf');
+
+    Route::post('clientes/{cliente}/acceso', [AccesoClienteController::class, 'invitar'])
+         ->middleware('permission:clientes.modificar')
+         ->name('clientes.acceso');
+    Route::post('clientes/{cliente}/codigo', [AccesoClienteController::class, 'cambiarCodigo'])
+         ->middleware('permission:clientes.modificar')
+         ->name('clientes.codigo');
 
     // Abogados
     recursoConPermisos('abogados', AbogadoController::class, 'abogados');

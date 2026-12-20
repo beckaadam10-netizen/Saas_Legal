@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\Cliente;
-use App\Models\User;
 use App\Support\EstudioActual;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -48,8 +47,8 @@ class LoginRequest extends FormRequest
 
         $identificador = trim((string) $this->string('email'));
 
-        // Dos estudios pueden tener clientes con el mismo nombre o DNI: solo se los puede
-        // reconocer desde la página de su estudio (/e/{estudio}/login).
+        // Dos estudios pueden tener clientes con el mismo DNI: solo se los puede
+        // reconocer desde la página de su estudio (/estudio/{estudio}/login).
         if (! str_contains($identificador, '@') && ! EstudioActual::get()) {
             throw ValidationException::withMessages([
                 'email' => 'Ingresá con tu email. Si sos cliente, entrá desde el enlace que te pasó tu estudio.',
@@ -76,6 +75,14 @@ class LoginRequest extends FormRequest
             ]);
         }
 
+        if (Auth::user()->esCliente() && ! Auth::user()->cliente?->activo) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => 'Tu acceso está inactivo. Contactá a tu estudio.',
+            ]);
+        }
+
         if (! Auth::user()->es_superadmin && ! Auth::user()->estudio?->activo) {
             Auth::logout();
 
@@ -88,40 +95,16 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Login simplificado para clientes: usuario = su nombre completo (o su DNI,
-     * como alternativa sin ambigüedad) y contraseña = su DNI.
-     * Si todavía no tiene cuenta vinculada, se la crea en este mismo momento.
+     * Los clientes entran con su DNI y la contraseña que eligieron.
      */
-    private function autenticarComoCliente(string $identificador): bool
+    private function autenticarComoCliente(string $dni): bool
     {
-        $cliente = ctype_digit($identificador)
-            ? Cliente::activos()->where('dni', $identificador)->first()
-            : $this->buscarClientePorNombre($identificador);
+        $cliente = Cliente::activos()->where('dni', $dni)->first();
 
-        if (! $cliente || $this->input('password') !== $cliente->dni) {
-            return false;
-        }
-
-        Auth::login(User::paraCliente($cliente), $this->boolean('remember'));
-
-        return true;
-    }
-
-    /**
-     * El nombre no es un campo único en la base: si dos clientes activos
-     * coinciden exactamente en su nombre completo, no adivinamos cuál es —
-     * ninguno puede entrar por nombre (sí pueden con su DNI, que es único).
-     */
-    private function buscarClientePorNombre(string $nombre): ?Cliente
-    {
-        $normalizar = fn (string $texto) => trim(preg_replace('/\s+/', ' ', mb_strtolower($texto)));
-        $nombreNormalizado = $normalizar($nombre);
-
-        $coincidencias = Cliente::activos()->get()->filter(
-            fn (Cliente $c) => $normalizar($c->nombre_completo) === $nombreNormalizado
+        return $cliente && Auth::attempt(
+            ['cliente_id' => $cliente->id, 'password' => $this->input('password')],
+            $this->boolean('remember')
         );
-
-        return $coincidencias->count() === 1 ? $coincidencias->first() : null;
     }
 
     /**

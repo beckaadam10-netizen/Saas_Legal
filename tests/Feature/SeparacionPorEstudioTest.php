@@ -166,35 +166,37 @@ class SeparacionPorEstudioTest extends TestCase
 
     public function test_cada_cliente_entra_solo_por_la_pagina_de_su_estudio(): void
     {
-        $this->datos($this->a);
-        $this->datos($this->b);
+        foreach ([$this->a, $this->b] as $estudio) {
+            $cliente = $this->datos($estudio)['cliente'];
+            EstudioActual::ejecutar($estudio, fn () => $cliente->usuario->update(['password' => "clave-en-{$estudio->slug}"]));
+        }
 
-        $this->post('/login', ['email' => '1234567', 'password' => '1234567'])->assertSessionHasErrors('email');
+        $this->post('/login', ['email' => '1234567', 'password' => 'clave-en-uno'])->assertSessionHasErrors('email');
         $this->assertGuest();
 
         foreach ([[$this->a, 'uno', 'dos'], [$this->b, 'dos', 'uno']] as [$estudio, $propio, $ajeno]) {
-            $this->post("/e/{$estudio->slug}/login", ['email' => '1234567', 'password' => '1234567'])->assertSessionHasNoErrors();
+            $this->post("/estudio/{$estudio->slug}/login", ['email' => '1234567', 'password' => "clave-en-{$ajeno}"])->assertSessionHasErrors('email');
+            $this->post("/estudio/{$estudio->slug}/login", ['email' => '1234567', 'password' => "clave-en-{$propio}"])->assertSessionHasNoErrors();
             $this->assertSame($estudio->id, Auth::user()->estudio_id);
             $this->get('/expedientes')->assertSee("Caso de {$propio}")->assertDontSee("Caso de {$ajeno}");
-            $this->post('/logout')->assertRedirect("/e/{$estudio->slug}/login");
+            $this->post('/logout')->assertRedirect("/estudio/{$estudio->slug}/login");
             $this->assertGuest();
         }
 
         // El personal de un estudio no entra por la página de otro.
-        $this->post('/e/dos/login', ['email' => 'admin@uno.test', 'password' => 'clave-segura'])->assertSessionHasErrors('email');
+        $this->post('/estudio/dos/login', ['email' => 'admin@uno.test', 'password' => 'clave-segura'])->assertSessionHasErrors('email');
         $this->assertGuest();
     }
 
     public function test_el_rastreo_publico_solo_busca_en_su_estudio(): void
     {
-        $this->datos($this->a);
-        $datos = ['nombre' => 'Ana Suárez', 'dni' => '1234567'];
+        $datos = ['codigo' => $this->datos($this->a)['cliente']->codigo_consulta];
 
-        $this->get('/e/uno/rastreo?' . http_build_query($datos))->assertOk()->assertSee('Tramite de uno');
-        $this->post('/e/dos/rastreo', $datos)->assertOk()->assertDontSee('Tramite de uno')->assertSee('No encontramos');
-        $this->get('/e/no-existe/rastreo')->assertNotFound();
+        $this->get('/estudio/uno/rastreo?' . http_build_query($datos))->assertOk()->assertSee('Tramite de uno');
+        $this->post('/estudio/dos/rastreo', $datos)->assertOk()->assertDontSee('Tramite de uno')->assertSee('No encontramos');
+        $this->get('/estudio/no-existe/rastreo')->assertNotFound();
         $this->get('/rastreo')->assertOk();
-        $this->get('/rastreo?estudio=uno')->assertRedirect('/e/uno/rastreo');
+        $this->get('/rastreo?estudio=uno')->assertRedirect('/estudio/uno/rastreo');
         $this->get('/rastreo?estudio=nada')->assertOk()->assertSee('No encontramos un estudio');
     }
 
@@ -207,7 +209,7 @@ class SeparacionPorEstudioTest extends TestCase
         $this->assertGuest();
         $this->post('/login', ['email' => 'admin@uno.test', 'password' => 'clave-segura'])->assertSessionHasErrors('email');
         $this->assertGuest();
-        $this->get('/e/uno/login')->assertNotFound();
+        $this->get('/estudio/uno/login')->assertNotFound();
         $this->actingAs($this->adminB)->get('/expedientes')->assertOk();
     }
 
@@ -228,7 +230,7 @@ class SeparacionPorEstudioTest extends TestCase
         $super->save();
 
         $this->post('/login', ['email' => 'dueno@plataforma.test', 'password' => 'clave-segura'])->assertRedirect('/plataforma/estudios');
-        $this->get('/plataforma/estudios')->assertOk()->assertSee('Estudio uno')->assertSee('/e/dos/login');
+        $this->get('/plataforma/estudios')->assertOk()->assertSee('Estudio uno')->assertSee('/estudio/dos/login');
         $this->get('/expedientes')->assertRedirect('/plataforma/estudios');
         $this->get('/plataforma/estudios/create')->assertOk();
         $this->get('/respaldos')->assertOk();

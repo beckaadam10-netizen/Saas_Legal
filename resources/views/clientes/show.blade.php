@@ -82,6 +82,10 @@
                 </div>
             </dl>
         </div>
+
+        @if(auth()->user()->puede('clientes', 'modificar'))
+            @include('clientes._acceso')
+        @endif
     </div>
 
     {{-- Expedientes y Trámites --}}

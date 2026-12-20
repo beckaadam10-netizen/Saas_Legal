@@ -36,7 +36,7 @@ return new class extends Migration
         Schema::create('estudios', function (Blueprint $table) {
             $table->id();
             $table->string('nombre', 150);
-            $table->string('slug', 60)->unique()->comment('Código del estudio en la URL: /e/{slug}');
+            $table->string('slug', 60)->unique()->comment('Código del estudio en la URL: /estudio/{slug}');
             $table->string('email', 150)->nullable();
             $table->string('telefono', 50)->nullable();
             $table->boolean('activo')->default(true);

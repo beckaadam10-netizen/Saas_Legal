@@ -27,11 +27,13 @@ class Estudio extends Model
         'slug',
         'email',
         'telefono',
+        'max_usuarios',
         'activo',
     ];
 
     protected $casts = [
         'activo' => 'boolean',
+        'max_usuarios' => 'integer',
     ];
 
     // Se filtran por la propia relación, para poder contarlos desde el panel de la
@@ -39,6 +41,18 @@ class Estudio extends Model
     public function usuarios(): HasMany
     {
         return $this->hasMany(User::class)->withoutGlobalScope(EstudioScope::class);
+    }
+
+    // Los que cuentan para el límite: personal activo. Las cuentas de los clientes no ocupan
+    // lugar, ni tampoco los usuarios desactivados.
+    public function personalActivo(): HasMany
+    {
+        return $this->usuarios()->whereNull('cliente_id')->where('activo', true);
+    }
+
+    public function tieneCupo(): bool
+    {
+        return $this->max_usuarios === null || $this->personalActivo()->count() < $this->max_usuarios;
     }
 
     public function clientes(): HasMany

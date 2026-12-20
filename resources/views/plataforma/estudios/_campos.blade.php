@@ -7,16 +7,16 @@
     @error('nombre')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
 </div>
 <div>
-    <label for="slug" class="block text-sm font-medium text-gray-700 mb-1">Código *</label>
-    <div class="flex items-center gap-2">
-        <span class="text-sm text-gray-400">/e/</span>
-        <input type="text" name="slug" id="slug" value="{{ old('slug', $estudio?->slug) }}" required
-               pattern="[a-z0-9]+(-[a-z0-9]+)*" placeholder="perez-asociados" class="{{ $input }}">
-    </div>
-    <p class="text-xs text-gray-400 mt-1">
-        Minúsculas, números y guiones. Es la dirección donde entran los clientes del estudio.
-        @if($estudio) Si lo cambiás, los enlaces que ya se enviaron dejan de funcionar. @endif
+    <label for="slug" class="block text-sm font-medium text-gray-700 mb-1">Dirección web del estudio *</label>
+    <input type="text" name="slug" id="slug" value="{{ old('slug', $estudio?->slug) }}" required maxlength="60"
+           pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Minúsculas, números y guiones" placeholder="perez-asociados" autocomplete="off" class="{{ $input }}">
+    <p class="text-xs text-gray-500 mt-1">
+        Sus clientes entran en:
+        <span class="font-medium text-gray-700 break-all">{{ url('estudio') }}/<span id="slug-vista" class="text-brand-700">{{ old('slug', $estudio?->slug) ?: '…' }}</span>/login</span>
     </p>
+    @if($estudio)
+    <p class="text-xs text-amber-700 mt-1">Si la cambiás, los enlaces que ya se enviaron dejan de funcionar.</p>
+    @endif
     @error('slug')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
 </div>
 <div class="grid sm:grid-cols-2 gap-4">
@@ -31,3 +31,42 @@
         @error('telefono')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
     </div>
 </div>
+<div>
+    <label for="max_usuarios" class="block text-sm font-medium text-gray-700 mb-1">Límite de usuarios</label>
+    <input type="number" name="max_usuarios" id="max_usuarios" min="1" max="10000" value="{{ old('max_usuarios', $estudio?->max_usuarios) }}" placeholder="Sin límite" class="{{ $input }}">
+    <p class="text-xs text-gray-400 mt-1">
+        Cuenta solo al personal activo, no a los clientes del estudio. En blanco: sin límite.
+        @if($estudio) Hoy tiene {{ $estudio->personalActivo()->count() }}. Si ponés menos, nadie pierde el acceso, pero no podrá agregar más. @endif
+    </p>
+    @error('max_usuarios')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+</div>
+
+@push('scripts')
+<script>
+    (() => {
+        const nombre = document.getElementById('nombre');
+        const slug   = document.getElementById('slug');
+        const vista  = document.getElementById('slug-vista');
+
+        // "Pérez & Asociados" → "perez-asociados"
+        const convertir = (texto) => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 60);
+        const mostrar = () => { vista.textContent = slug.value.replace(/-+$/, '') || '…'; };
+
+        // Se completa sola desde el nombre, salvo que ya tenga un valor o la escriban a mano.
+        let automatica = slug.value === '';
+        nombre.addEventListener('input', () => {
+            if (automatica) {
+                slug.value = convertir(nombre.value).replace(/-+$/, '');
+                mostrar();
+            }
+        });
+        slug.addEventListener('input', () => {
+            slug.value = convertir(slug.value);
+            automatica = slug.value === '';
+            mostrar();
+        });
+        slug.addEventListener('blur', () => { slug.value = slug.value.replace(/-+$/, ''); });
+    })();
+</script>
+@endpush

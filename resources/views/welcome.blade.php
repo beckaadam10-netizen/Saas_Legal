@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    {{-- Con nombre y DNI en la URL la página muestra datos del cliente: que no la indexen los buscadores. --}}
-    @if(request()->hasAny(['nombre', 'dni']))
+    {{-- Con el código en la URL la página muestra datos del cliente: que no la indexen los buscadores. --}}
+    @if(request()->hasAny(['codigo', 'nombre', 'dni']))
     <meta name="robots" content="noindex, noarchive">
+    <meta name="referrer" content="same-origin">
     @endif
     <title>Consultá tu trámite | {{ $nombreEstudio }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
@@ -69,29 +70,20 @@
             <h3 class="text-xl font-semibold text-gray-800 mb-1">
                 <i class="fas fa-magnifying-glass text-brand-600 mr-1"></i> Consultá el estado de tu trámite
             </h3>
-            <p class="text-sm text-gray-500 mb-5">Ingresá tu nombre completo y tu C.I/NIT, tal como los tenemos registrados.</p>
+            <p class="text-sm text-gray-500 mb-5">Ingresá el código que te dio tu estudio. Si no lo tenés, pedíselo.</p>
 
             {{-- toolname/tooldescription (WebMCP): los agentes del navegador pueden completar el formulario; el envío lo confirma la persona. --}}
             <form method="POST" action="{{ route('rastreo.buscar') }}" class="flex flex-wrap gap-3 items-end"
                   toolname="consultar_tramite"
-                  tooldescription="Consulta el estado de un trámite o expediente del estudio con el nombre completo y el C.I/NIT de la propia persona.">
+                  tooldescription="Consulta el estado de un trámite o expediente del estudio con el código de consulta que el estudio le dio a la propia persona.">
                 @csrf
                 <div class="flex-1 min-w-56">
-                    <label class="block text-xs text-gray-500 mb-1">Nombre completo</label>
+                    <label for="codigo" class="block text-xs text-gray-500 mb-1">Código de consulta</label>
                     <div class="relative">
-                        <i class="fas fa-user absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-sm"></i>
-                        <input type="text" name="nombre" toolparamdescription="Nombre completo, tal como lo registró el estudio" value="{{ $nombreBuscado ?? old('nombre') }}" required
-                               placeholder="Ej: Ana Ejemplo Suárez"
-                               class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400">
-                    </div>
-                </div>
-                <div class="flex-1 min-w-40">
-                    <label class="block text-xs text-gray-500 mb-1">C.I/NIT</label>
-                    <div class="relative">
-                        <i class="fas fa-id-card absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-sm"></i>
-                        <input type="text" name="dni" toolparamdescription="Número de C.I. o NIT" value="{{ $dniBuscado ?? old('dni') }}" required
-                               placeholder="Ej: 1000001"
-                               class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400">
+                        <i class="fas fa-key absolute left-3 top-1/2 -translate-y-1/2 text-gray-300 text-sm"></i>
+                        <input type="text" name="codigo" id="codigo" toolparamdescription="Código de consulta que el estudio le dio al cliente" value="{{ $codigoBuscado ?? old('codigo') }}" required
+                               maxlength="30" autocomplete="off" placeholder="XXXX-XXXX-XXXX"
+                               class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2.5 text-sm font-mono uppercase focus:outline-none focus:ring-2 focus:ring-brand-400 focus:border-brand-400">
                     </div>
                 </div>
                 <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white px-6 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm shadow-brand-600/30 transition">
@@ -99,8 +91,7 @@
                 </button>
             </form>
 
-            @error('nombre') <p class="text-xs text-red-600 mt-3"><i class="fas fa-circle-exclamation mr-1"></i>{{ $message }}</p> @enderror
-            @error('dni') <p class="text-xs text-red-600 mt-1"><i class="fas fa-circle-exclamation mr-1"></i>{{ $message }}</p> @enderror
+            @error('codigo') <p class="text-xs text-red-600 mt-3"><i class="fas fa-circle-exclamation mr-1"></i>{{ $message }}</p> @enderror
 
             @isset($error)
                 <div class="mt-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg p-3 flex items-center gap-2">
@@ -117,8 +108,7 @@
             @if($registros->count() > 1)
             <form method="POST" action="{{ route('rastreo.buscar') }}" class="flex flex-wrap gap-2 mb-6">
                 @csrf
-                <input type="hidden" name="nombre" value="{{ $nombreBuscado }}">
-                <input type="hidden" name="dni" value="{{ $dniBuscado }}">
+                <input type="hidden" name="codigo" value="{{ $codigoBuscado }}">
                 @foreach($registros as $r)
                     <button type="submit" name="registro" value="{{ $r->tipo }}-{{ $r->id }}"
                             class="px-3 py-1.5 rounded-lg text-xs font-medium border transition flex items-center gap-1.5 {{ $r->tipo === $registro->tipo && $r->id === $registro->id ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50' }}">

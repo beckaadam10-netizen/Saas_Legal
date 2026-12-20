@@ -11,13 +11,13 @@ use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 // El parámetro de ruta es {registro} y no {estudio}: ese nombre ya lo usan las páginas
-// públicas (/e/{estudio}/...) para el código del estudio.
+// públicas (/estudio/{estudio}/...) para el código del estudio.
 class EstudioController extends Controller
 {
     public function index(): View
     {
         $estudios = Estudio::withCount([
-            'usuarios' => fn ($q) => $q->whereNull('cliente_id'),
+            'personalActivo',
             'clientes',
             'expedientes',
             'tramites',
@@ -40,7 +40,7 @@ class EstudioController extends Controller
         ]);
 
         $estudio = $servicio->crear(
-            collect($datos)->only(['nombre', 'slug', 'email', 'telefono'])->all(),
+            collect($datos)->only(['nombre', 'slug', 'email', 'telefono', 'max_usuarios'])->all(),
             ['name' => $datos['admin_name'], 'email' => $datos['admin_email'], 'password' => $datos['admin_password']]
         );
 
@@ -73,6 +73,7 @@ class EstudioController extends Controller
             'slug'     => ['required', 'string', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('estudios', 'slug')->ignore($estudio)],
             'email'    => 'nullable|email|max:150',
             'telefono' => 'nullable|string|max:50',
+            'max_usuarios' => 'nullable|integer|min:1|max:10000',
         ];
     }
 }
