@@ -158,14 +158,17 @@
             <a href="{{ route('plataforma.estudios.index') }}" title="Estudios"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.estudios.*') ? 'active' : '' }}">
                 <i class="fas fa-building-columns w-5 text-center"></i> Estudios
+                @if($avisosPago = \App\Models\NotificacionPago::pendientes()->count())
+                <span class="ml-auto bg-amber-400 text-gray-900 text-xs font-bold rounded-full px-2 py-0.5" title="Pagos por confirmar">{{ $avisosPago }}</span>
+                @endif
             </a>
             <a href="{{ route('plataforma.ingresos') }}" title="Ingresos"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.ingresos') ? 'active' : '' }}">
                 <i class="fas fa-chart-column w-5 text-center"></i> Ingresos
             </a>
-            <a href="{{ route('plataforma.cobro.edit') }}" title="Datos de cobro"
+            <a href="{{ route('plataforma.cobro.edit') }}" title="QR de cobro"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.cobro.*') ? 'active' : '' }}">
-                <i class="fas fa-qrcode w-5 text-center"></i> Datos de cobro
+                <i class="fas fa-qrcode w-5 text-center"></i> QR de cobro
             </a>
             <a href="{{ route('respaldos.index') }}" title="Respaldos"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('respaldos.*') ? 'active' : '' }}">
@@ -357,6 +360,11 @@
         </nav>
 
         <div class="p-4 border-t border-brand-800">
+            @if($u->esAdmin() && \App\Support\EstudioActual::get()?->vence_el)
+            <button type="button" onclick="document.getElementById('ventana-pago').showModal()" title="Pagar mensualidad" class="text-xs text-brand-300 hover:text-white mb-2 block">
+                <i class="fas fa-qrcode mr-1"></i> Pagar mensualidad
+            </button>
+            @endif
             <p class="text-xs text-brand-300">{{ auth()->user()->name ?? 'Usuario' }}</p>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
@@ -420,6 +428,10 @@
         </main>
     </div>
 </div>
+
+@if(auth()->user()->esAdmin() && \App\Support\EstudioActual::get()?->vence_el)
+    @include('partials.ventana-pago', ['estudio' => \App\Support\EstudioActual::get()])
+@endif
 
 {{-- Modal genérico: vista previa del mensaje de WhatsApp antes de enviar --}}
 <div id="modal-previa-whatsapp" class="hidden fixed inset-0 z-[60] overflow-y-auto">

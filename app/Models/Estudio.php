@@ -25,7 +25,7 @@ class Estudio extends Model
     ];
 
     // Tablas con estudio_id que son de la plataforma, no del estudio.
-    public const TABLAS_PLATAFORMA = ['pagos_estudio'];
+    public const TABLAS_PLATAFORMA = ['notificaciones_pago', 'pagos_estudio'];
 
     // Desde cuántos días antes se avisa, y cuántos días después se suspende.
     public const DIAS_AVISO = 7;
@@ -57,6 +57,24 @@ class Estudio extends Model
     public function pagos(): HasMany
     {
         return $this->hasMany(PagoEstudio::class)->orderByDesc('id');
+    }
+
+    public function notificacionesPago(): HasMany
+    {
+        return $this->hasMany(NotificacionPago::class)->orderByDesc('id');
+    }
+
+    // Último aviso de pago que todavía dice algo: pendiente de revisar, o rechazado sin que
+    // después se haya registrado un pago.
+    public function avisoDePago(): ?NotificacionPago
+    {
+        $aviso = $this->notificacionesPago()->first();
+
+        return match ($aviso?->estado) {
+            'pendiente' => $aviso,
+            'rechazada' => $this->pagos()->where('created_at', '>=', $aviso->atendida_at)->exists() ? null : $aviso,
+            default     => null,
+        };
     }
 
     // Días que faltan para el vencimiento: 0 = vence hoy, negativo = ya venció.

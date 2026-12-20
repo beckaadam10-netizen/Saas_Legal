@@ -4,11 +4,11 @@ namespace App\Http\Controllers\Plataforma;
 
 use App\Http\Controllers\Controller;
 use App\Models\DatosCobro;
-use App\Support\EstudioActual;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DatosCobroController extends Controller
 {
@@ -43,14 +43,14 @@ class DatosCobroController extends Controller
             Storage::disk('local')->delete($anterior);
         }
 
-        return redirect()->route('plataforma.cobro.edit')->with('success', 'Datos de cobro guardados.');
+        return redirect()->route('plataforma.cobro.edit')->with('success', 'QR y datos de cobro guardados.');
     }
 
-    // Lo que ve el administrador de un estudio para pagar.
-    public function mensualidad(Request $request): View
+    public function qr(): StreamedResponse
     {
-        abort_unless($request->user()->esAdmin(), 403, 'No tenés permiso para acceder a esta sección.');
+        $qr = DatosCobro::actual()->qr;
+        abort_unless($qr && Storage::disk('local')->exists($qr), 404);
 
-        return view('mensualidad', ['estudio' => EstudioActual::get()]);
+        return Storage::disk('local')->response($qr, null, ['Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 }

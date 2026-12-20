@@ -10,6 +10,7 @@
 @endsection
 
 @section('content')
+@include('plataforma._avisos-pago')
 <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
     <table class="w-full text-sm">
         <thead class="bg-gray-50 text-gray-500 text-xs uppercase">

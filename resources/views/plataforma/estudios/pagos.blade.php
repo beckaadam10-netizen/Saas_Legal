@@ -14,6 +14,7 @@
     $input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-brand-400';
     $dias  = $estudio->diasParaVencer();
 @endphp
+@include('plataforma._avisos-pago', ['soloEstudio' => $estudio])
 <div class="grid lg:grid-cols-3 gap-6 items-start">
 
     <div class="space-y-6">

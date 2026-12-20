@@ -13,6 +13,7 @@
     $mayor    = $total > 0 ? $meses->search(fn ($m) => $m->total === $meses->max('total')) : null;
     $deuda    = $porCobrar->sum('mensualidad');
 @endphp
+@include('plataforma._avisos-pago')
 <div class="space-y-6">
 
     <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-5">

@@ -17,6 +17,7 @@ use App\Http\Controllers\ParametroController;
 use App\Http\Controllers\Plataforma\DatosCobroController;
 use App\Http\Controllers\Plataforma\EstudioController;
 use App\Http\Controllers\Plataforma\IngresoController;
+use App\Http\Controllers\Plataforma\NotificacionPagoController;
 use App\Http\Controllers\Plataforma\PagoEstudioController;
 use App\Http\Controllers\RastreoController;
 use App\Http\Controllers\RecordatorioController;
@@ -81,12 +82,25 @@ Route::prefix('estudio/{estudio}')->middleware('portal')->group(function () {
     });
 });
 
+// ── Pago de la mensualidad ────────────────────────────────────────────────
+// Firmadas en vez de con login: un estudio suspendido por falta de pago no puede entrar, y
+// su administrador igual tiene que poder ver el QR y avisar que pagó.
+Route::middleware('signed')->group(function () {
+    Route::get('mensualidad/qr', [DatosCobroController::class, 'qr'])->name('mensualidad.qr');
+    Route::post('mensualidad/{registro}/notificar', [NotificacionPagoController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('mensualidad.notificar');
+});
+
 // ── Plataforma: solo superadmin (no pertenece a ningún estudio) ───────────
 Route::middleware(['auth', 'superadmin'])->group(function () {
     Route::prefix('plataforma')->name('plataforma.')->group(function () {
         Route::resource('estudios', EstudioController::class)
             ->parameters(['estudios' => 'registro'])
             ->only(['index', 'create', 'store', 'edit', 'update']);
+
+        Route::get('avisos-de-pago/{notificacion}/comprobante', [NotificacionPagoController::class, 'comprobante'])->name('avisos.comprobante');
+        Route::patch('avisos-de-pago/{notificacion}/rechazar', [NotificacionPagoController::class, 'rechazar'])->name('avisos.rechazar');
 
         Route::get('ingresos', [IngresoController::class, 'index'])->name('ingresos');
         Route::get('cobro', [DatosCobroController::class, 'edit'])->name('cobro.edit');
@@ -111,9 +125,6 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])
          ->middleware('permission:dashboard.ver')
          ->name('dashboard');
-
-    // Cómo pagar la mensualidad: solo el administrador del estudio (se controla adentro).
-    Route::get('mensualidad', [DatosCobroController::class, 'mensualidad'])->name('mensualidad');
 
     // Audiencias y plazos próximos (cada uno ve según sus permisos; se controla adentro).
     Route::get('recordatorios', [RecordatorioController::class, 'index'])->name('recordatorios.index');

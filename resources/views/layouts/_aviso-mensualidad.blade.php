@@ -13,8 +13,10 @@
         Si no se registra el pago, el acceso se suspende el {{ $estudioAviso->suspension_el->format('d/m/Y') }}, también para tus clientes.
     @endif
     @if($estudioAviso->mensualidad > 0) Monto: <strong>Bs {{ number_format($estudioAviso->mensualidad, 2) }}</strong>. @endif
-    @unless(request()->routeIs('mensualidad'))
-    <a href="{{ route('mensualidad') }}" class="font-semibold underline whitespace-nowrap"><i class="fas fa-qrcode"></i> Pagar ahora</a>
-    @endunless
+    @if($estudioAviso->avisoDePago()?->estado === 'pendiente')
+    <span class="font-semibold">Ya avisaste tu pago: lo estamos revisando.</span>
+    @else
+    <button type="button" onclick="document.getElementById('ventana-pago').showModal()" class="font-semibold underline whitespace-nowrap"><i class="fas fa-qrcode"></i> Pagar ahora</button>
+    @endif
 </div>
 @endif

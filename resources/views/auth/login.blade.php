@@ -42,8 +42,14 @@
     @if($estudioImpago = session('pagar_estudio_id') ? \App\Models\Estudio::find(session('pagar_estudio_id')) : null)
     <div class="mb-6 pb-6 border-b">
         <h2 class="text-center font-semibold text-gray-800">{{ $estudioImpago->nombre }}: cuenta suspendida</h2>
-        <p class="text-center text-sm text-gray-600 mt-1 mb-4">La mensualidad venció el {{ $estudioImpago->vence_el?->format('d/m/Y') }}. Tus datos están guardados: se reactiva al confirmar el pago.</p>
-        @include('partials.pagar-mensualidad', ['estudio' => $estudioImpago])
+        <p class="text-center text-sm text-gray-600 mt-1">La mensualidad venció el {{ $estudioImpago->vence_el?->format('d/m/Y') }}. Tus datos están guardados: se reactiva al confirmar el pago.</p>
+        @if($estudioImpago->avisoDePago()?->estado === 'pendiente')
+        <p class="text-center text-sm font-medium text-green-700 mt-3">Ya avisaste tu pago: lo estamos revisando.</p>
+        @endif
+        <p class="text-center mt-3">
+            <button type="button" onclick="document.getElementById('ventana-pago').showModal()" class="text-sm font-semibold text-brand-600 underline"><i class="fas fa-qrcode"></i> Ver QR para pagar</button>
+        </p>
+        @include('partials.ventana-pago', ['estudio' => $estudioImpago, 'abierta' => $estudioImpago->avisoDePago()?->estado !== 'pendiente'])
     </div>
     @endif
 

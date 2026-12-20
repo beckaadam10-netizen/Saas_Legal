@@ -38,7 +38,7 @@ class PagoEstudioController extends Controller
             $estudio = Estudio::whereKey($registro->id)->lockForUpdate()->firstOrFail();
             [$vencimiento, $dia] = $estudio->proximoVencimiento(Carbon::parse($datos['fecha']), (int) $datos['meses']);
 
-            $estudio->pagos()->create($datos + [
+            $pago = $estudio->pagos()->create($datos + [
                 'registrado_por'       => $request->user()->id,
                 'vencimiento_anterior' => $estudio->vence_el,
                 'dia_anterior'         => $estudio->dia_vencimiento,
@@ -46,6 +46,7 @@ class PagoEstudioController extends Controller
             ]);
 
             $estudio->update(['vence_el' => $vencimiento, 'dia_vencimiento' => $dia]);
+            $estudio->notificacionesPago()->pendientes()->update(['estado' => 'confirmada', 'pago_id' => $pago->id, 'atendida_at' => now()]);
 
             return $estudio;
         });

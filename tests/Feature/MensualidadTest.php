@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\DatosCobro;
 use App\Models\Estudio;
+use App\Models\NotificacionPago;
 use App\Models\PagoEstudio;
 use App\Models\Rol;
 use App\Models\User;
@@ -201,13 +202,17 @@ class MensualidadTest extends TestCase
         $this->cargarQr()->assertSessionHasNoErrors();
         $primero = DatosCobro::actual()->qr;
         Storage::disk('local')->assertExists($primero);
-        $this->get('/plataforma/cobro')->assertOk()->assertSee('data:image/png;base64,', false);
+        $this->get('/plataforma/cobro')->assertOk()->assertSee('Cambiar imagen');
+        $url = DatosCobro::actual()->qr_url;
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get('/mensualidad/qr')->assertForbidden(); // sin firma
 
         // Guardar sin elegir archivo conserva el QR; subir otro reemplaza al anterior.
         $this->put('/plataforma/cobro', ['instrucciones' => 'Otra'])->assertSessionHasNoErrors();
         $this->assertSame($primero, DatosCobro::actual()->qr);
         $this->cargarQr();
         Storage::disk('local')->assertMissing($primero);
+        $this->assertNotSame($url, DatosCobro::actual()->qr_url);
         $this->put('/plataforma/cobro', ['quitar_qr' => 1])->assertSessionHasNoErrors();
         $this->assertNull(DatosCobro::actual()->qr);
         $this->assertSame([], Storage::disk('local')->allFiles());
@@ -224,15 +229,14 @@ class MensualidadTest extends TestCase
         Storage::fake('local');
         $this->vence('2027-03-15');
         $this->hoy('2027-03-10');
-        $this->actingAs($this->admin())->get('/mensualidad')->assertOk()->assertSee('Comunicate con Metaline Legal');
+        $this->actingAs($this->admin())->get('/expedientes')->assertOk()->assertSee('Comunicate con Metaline Legal');
 
         $this->cargarQr();
-        $this->actingAs($this->admin())->get('/expedientes')->assertSee('Pagar ahora');
-        $this->get('/mensualidad')->assertOk()->assertSee('data:image/png;base64,', false)->assertSee('Cuenta 123-456')->assertSee('wa.me/59170000000')->assertSee('Bs 150.00');
+        $this->actingAs($this->admin())->get('/expedientes')->assertSee('Pagar ahora')->assertSee('ventana-pago')->assertSee('mensualidad/qr?')->assertSee('Cuenta 123-456')->assertSee('wa.me/59170000000')->assertSee('Bs 150.00');
 
         $pasante = EstudioActual::ejecutar($this->estudio, fn () => User::create(['name' => 'P', 'email' => 'p@estudio.test', 'password' => 'clave-segura', 'activo' => true,
             'role_id' => Rol::where('nombre', 'Pasante')->value('id')]));
-        $this->actingAs($pasante)->get('/mensualidad')->assertForbidden();
+        $this->actingAs($pasante)->get('/expedientes')->assertOk()->assertDontSee('ventana-pago')->assertDontSee('Cuenta 123-456');
     }
 
     public function test_el_administrador_suspendido_ve_el_qr_en_el_login(): void
@@ -248,7 +252,7 @@ class MensualidadTest extends TestCase
 
         $entrar('admin@estudio.test', 'mala')->assertOk()->assertDontSee('Cuenta 123-456');
         $entrar('p@estudio.test', 'clave-segura')->assertOk()->assertSee('suspendida')->assertDontSee('Cuenta 123-456');
-        $entrar('admin@estudio.test', 'clave-segura')->assertOk()->assertSee('Cuenta 123-456')->assertSee('data:image/png;base64,', false);
+        $entrar('admin@estudio.test', 'clave-segura')->assertOk()->assertSee('Cuenta 123-456')->assertSee('mensualidad/qr?');
         $this->assertGuest();
         $this->get('/login')->assertDontSee('Cuenta 123-456');
 
@@ -259,6 +263,83 @@ class MensualidadTest extends TestCase
         // Suspendido a mano: no se le ofrece pagar.
         $this->estudio->refresh()->update(['activo' => false]);
         $entrar('admin@estudio.test', 'clave-segura')->assertSee('suspendida')->assertDontSee('Cuenta 123-456');
+    }
+
+    private function notificar(array $datos = [], ?string $url = null)
+    {
+        return $this->from('/expedientes')->post($url ?? DatosCobro::urlNotificar($this->estudio), $datos);
+    }
+
+    public function test_el_estudio_notifica_el_pago_y_el_superadmin_lo_confirma(): void
+    {
+        Storage::fake('local');
+        $this->vence('2027-03-15');
+        $this->hoy('2027-03-14');
+
+        $this->actingAs($this->admin());
+        $this->notificar(['comprobante' => UploadedFile::fake()->image('c.png')])->assertRedirect('/expedientes')->assertSessionHas('success');
+        $this->notificar()->assertRedirect(); // doble clic: sigue habiendo uno, con su comprobante
+        $aviso = NotificacionPago::sole();
+        $this->assertNotNull($aviso->comprobante);
+        $this->get('/expedientes')->assertSee('Ya avisaste tu pago')->assertDontSee('Pagar ahora');
+        $this->assertVence('2027-03-15'); // avisar no acredita nada
+
+        $comprobante = "/plataforma/avisos-de-pago/{$aviso->id}/comprobante";
+        $this->get($comprobante)->assertForbidden();
+        $this->patch("/plataforma/avisos-de-pago/{$aviso->id}/rechazar")->assertForbidden();
+
+        $this->actingAs($this->super)->get('/plataforma/estudios')->assertSee('Pagos por confirmar (1)')->assertSee($comprobante);
+        $this->get($comprobante)->assertOk();
+        $this->get('/plataforma/ingresos')->assertSee('Pagos por confirmar (1)');
+        $this->pagar('2027-03-14')->assertSessionHasNoErrors();
+        $this->assertSame('confirmada', $aviso->fresh()->estado);
+        $this->assertSame(PagoEstudio::value('id'), $aviso->fresh()->pago_id);
+        $this->get('/plataforma/estudios')->assertDontSee('Pagos por confirmar');
+    }
+
+    public function test_si_el_pago_no_llego_el_administrador_se_entera(): void
+    {
+        $this->vence('2027-03-15');
+        $this->hoy('2027-03-14');
+        $this->actingAs($this->admin());
+        $this->notificar();
+        $this->actingAs($this->super)->patch('/plataforma/avisos-de-pago/' . NotificacionPago::value('id') . '/rechazar')->assertSessionHas('success');
+
+        $this->actingAs($this->admin())->get('/expedientes')->assertSee('No encontramos el pago')->assertSee('Pagar ahora');
+        $this->notificar();
+        $this->get('/expedientes')->assertDontSee('No encontramos el pago')->assertSee('lo estamos revisando');
+        $this->assertSame(2, NotificacionPago::count());
+
+        // Si después se registra el pago, el rechazo viejo ya no se muestra.
+        NotificacionPago::query()->update(['estado' => 'rechazada', 'atendida_at' => now()]);
+        $this->pagar('2027-03-14');
+        $this->actingAs($this->admin())->get('/expedientes')->assertDontSee('No encontramos el pago');
+    }
+
+    public function test_un_estudio_suspendido_notifica_desde_el_login(): void
+    {
+        $this->vence('2027-03-15');
+        $this->hoy('2027-03-25');
+        $this->from('/login')->followingRedirects()->post('/login', ['email' => 'admin@estudio.test', 'password' => 'clave-segura'])
+            ->assertSee('Notificar pago')->assertSee('/notificar?expires=');
+        $this->from('/login')->followingRedirects()->post(DatosCobro::urlNotificar($this->estudio))
+            ->assertOk()->assertSee('Gracias, recibimos tu aviso')->assertSee('Ya avisaste tu pago');
+        $this->assertGuest();
+        $this->assertSame(1, NotificacionPago::pendientes()->count());
+    }
+
+    public function test_notificar_exige_el_enlace_firmado_y_un_archivo_valido(): void
+    {
+        $this->actingAs($this->admin());
+        $this->notificar([], "/mensualidad/{$this->estudio->id}/notificar")->assertForbidden();
+        $otro = Estudio::factory()->create();
+        $this->notificar([], str_replace("/{$this->estudio->id}/", "/{$otro->id}/", DatosCobro::urlNotificar($this->estudio)))->assertForbidden();
+        $this->notificar(['comprobante' => UploadedFile::fake()->create('x.html', 5, 'text/html')])->assertSessionHasErrors('comprobante');
+        $this->assertSame(0, NotificacionPago::count());
+
+        $url = DatosCobro::urlNotificar($this->estudio);
+        $this->travel(2)->days();
+        $this->notificar([], $url)->assertForbidden();
     }
 
     public function test_un_pago_no_reactiva_lo_que_se_suspendio_a_mano(): void
