@@ -2,13 +2,22 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAEstudio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Bitacora extends Model
 {
+    use PerteneceAEstudio;
+
     protected $table = 'bitacoras';
+
+    // La actividad del superadmin no es de ningún estudio.
+    public function exigeEstudio(): bool
+    {
+        return false;
+    }
 
     protected $fillable = [
         'usuario_id',

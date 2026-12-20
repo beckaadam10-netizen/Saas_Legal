@@ -1436,7 +1436,7 @@
             detalle = `Te solicitamos el pago del saldo pendiente de tu expediente: ${saldo.toFixed(2)} Bs`;
         }
 
-        const texto = `Hola ${form.dataset.clienteNombre}, te escribimos de Metaline Legal respecto a tu expediente `
+        const texto = `Hola ${form.dataset.clienteNombre}, te escribimos de ${@js($nombreEstudio)} respecto a tu expediente `
             + `${form.dataset.expedienteNumero} (${form.dataset.expedienteCaratula}).\n\n`
             + `${detalle}\n\n`
             + `Fecha: ${fechaTexto}\n\n`

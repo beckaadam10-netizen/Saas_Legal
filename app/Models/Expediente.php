@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAEstudio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Expediente extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, PerteneceAEstudio;
 
     protected $fillable = [
         'numero',
@@ -153,9 +154,7 @@ class Expediente extends Model
 
     public static function generarNumero(): string
     {
-        $anio   = date('Y');
-        $ultimo = self::whereYear('created_at', $anio)->max('id') ?? 0;
-        return "EXP-{$anio}-" . str_pad($ultimo + 1, 5, '0', STR_PAD_LEFT);
+        return static::siguienteCorrelativo('numero', 'EXP-' . date('Y') . '-');
     }
 
     public function getEstadoLabelAttribute(): string

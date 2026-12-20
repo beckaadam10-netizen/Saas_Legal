@@ -8,6 +8,7 @@ use App\Models\Expediente;
 use App\Models\Seguimiento;
 use App\Models\Tramite;
 use Illuminate\Http\RedirectResponse;
+use App\Support\EstudioActual;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
@@ -58,7 +59,7 @@ class DocumentoController extends Controller
                 : Tramite::findOrFail($data['tramite_id'])
         );
 
-        $data['archivo']    = $request->file('archivo')->store('documentos', 'public');
+        $data['archivo']    = $request->file('archivo')->store(EstudioActual::carpeta('documentos'), 'public');
         $data['usuario_id'] = auth()->id();
 
         Documento::create($data);

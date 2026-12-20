@@ -8,7 +8,7 @@
     @if(request()->hasAny(['nombre', 'dni']))
     <meta name="robots" content="noindex, noarchive">
     @endif
-    <title>Consultá tu trámite | Estudio Jurídico</title>
+    <title>Consultá tu trámite | {{ $nombreEstudio }}</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -41,10 +41,10 @@
             <div class="flex items-center gap-3">
                 <img src="{{ asset('imagen/logo-icono.png').'?v=2' }}" alt="" class="h-10 bg-white rounded-lg p-1.5">
                 <h1 class="text-lg font-bold leading-tight">
-                    <span class="text-white">Metaline Legal</span>
+                    <span class="text-white">{{ $nombreEstudio }}</span>
                 </h1>
             </div>
-            <a href="{{ route('login') }}" class="text-sm text-stone-200 hover:text-white flex items-center gap-2 transition">
+            <a href="{{ route('portal.login') }}" class="text-sm text-stone-200 hover:text-white flex items-center gap-2 transition">
                 Iniciar sesión <i class="fas fa-arrow-right-to-bracket"></i>
             </a>
         </div>
@@ -54,7 +54,7 @@
     <div class="hero-pattern pt-14 pb-28 px-6 text-center">
         <img src="{{ asset('imagen/logo-icono.png').'?v=2' }}" alt="" class="h-16 mx-auto bg-white rounded-xl p-2.5 mb-3">
         <p class="text-lg font-semibold">
-            <span class="text-white">Metaline Legal</span>
+            <span class="text-white">{{ $nombreEstudio }}</span>
         </p>
         <h2 class="text-3xl md:text-4xl font-bold text-white mt-3">Seguimiento de trámites y expedientes</h2>
         <p class="text-stone-300 mt-3 max-w-xl mx-auto">
@@ -304,7 +304,7 @@
     </main>
 
     <footer class="text-center text-xs text-gray-400 py-6">
-        &copy; {{ date('Y') }} Metaline Legal. Todos los derechos reservados.
+        &copy; {{ date('Y') }} {{ $nombreEstudio }}. Todos los derechos reservados.
     </footer>
 
     <script>

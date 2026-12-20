@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAEstudio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Tramite extends Model
 {
-    use HasFactory;
+    use HasFactory, PerteneceAEstudio;
 
     public const FLUJO_ESTADOS = [
         'iniciado', 'en_proceso', 'presentado', 'observado', 'aprobado', 'finalizado',
@@ -89,10 +90,7 @@ class Tramite extends Model
     // ── Helpers ───────────────────────────────────────────────────
     public static function generarCodigo(): string
     {
-        $anio   = date('Y');
-        $ultimo = self::whereYear('created_at', $anio)->max('id') ?? 0;
-
-        return "TRAM-{$anio}-" . str_pad($ultimo + 1, 5, '0', STR_PAD_LEFT);
+        return static::siguienteCorrelativo('codigo', 'TRAM-' . date('Y') . '-');
     }
 
     public function getEstadoColorAttribute(): string

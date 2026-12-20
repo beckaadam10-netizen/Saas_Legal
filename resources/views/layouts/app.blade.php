@@ -118,7 +118,7 @@
                 <h1 class="text-base font-bold leading-tight">
                     <span class="text-white">Metaline Legal</span>
                 </h1>
-                <p class="text-[11px] text-brand-300 mt-0.5">Seguimiento de expedientes y trámites</p>
+                <p class="text-[11px] text-brand-300 mt-0.5 truncate">{{ auth()->user()->es_superadmin ? 'Panel de la plataforma' : $nombreEstudio }}</p>
             </div>
             <button type="button" onclick="toggleSidebar()" class="ml-auto text-brand-300 hover:text-white flex-shrink-0 lg:hidden">
                 <i class="fas fa-xmark text-lg"></i>
@@ -154,6 +154,17 @@
         @endphp
 
         <nav class="flex-1 p-4 space-y-1 overflow-y-auto sidebar-scroll">
+            @if($u->es_superadmin)
+            <a href="{{ route('plataforma.estudios.index') }}" title="Estudios"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('plataforma.estudios.*') ? 'active' : '' }}">
+                <i class="fas fa-building-columns w-5 text-center"></i> Estudios
+            </a>
+            <a href="{{ route('respaldos.index') }}" title="Respaldos"
+               class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('respaldos.*') ? 'active' : '' }}">
+                <i class="fas fa-database w-5 text-center"></i> Respaldos
+            </a>
+            @endif
+
             @if($vDashboard)
             <a href="{{ route('dashboard') }}" title="Panel de Control"
                class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('dashboard') ? 'active' : '' }}">
@@ -276,13 +287,6 @@
                 <a href="{{ route('bitacora.index') }}" title="Bitácora"
                    class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('bitacora.*') ? 'active' : '' }}">
                     <i class="fas fa-clipboard-list w-5 text-center"></i> Bitácora
-                </a>
-                @endif
-
-                @if($u->esAdmin())
-                <a href="{{ route('respaldos.index') }}" title="Respaldos"
-                   class="sidebar-link flex items-center gap-3 px-3 py-2 rounded-lg text-stone-300 hover:bg-brand-800 hover:text-white transition {{ request()->routeIs('respaldos.*') ? 'active' : '' }}">
-                    <i class="fas fa-database w-5 text-center"></i> Respaldos
                 </a>
                 @endif
             </div>

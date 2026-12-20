@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Http\Controllers\Plataforma;
+
+use App\Http\Controllers\Controller;
+use App\Models\Estudio;
+use App\Services\CrearEstudio;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+// El parámetro de ruta es {registro} y no {estudio}: ese nombre ya lo usan las páginas
+// públicas (/e/{estudio}/...) para el código del estudio.
+class EstudioController extends Controller
+{
+    public function index(): View
+    {
+        $estudios = Estudio::withCount([
+            'usuarios' => fn ($q) => $q->whereNull('cliente_id'),
+            'clientes',
+            'expedientes',
+            'tramites',
+        ])->orderBy('nombre')->get();
+
+        return view('plataforma.estudios.index', compact('estudios'));
+    }
+
+    public function create(): View
+    {
+        return view('plataforma.estudios.create');
+    }
+
+    public function store(Request $request, CrearEstudio $servicio): RedirectResponse
+    {
+        $datos = $request->validate($this->reglas() + [
+            'admin_name'     => 'required|string|max:150',
+            'admin_email'    => 'required|email|max:150|unique:users,email',
+            'admin_password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $estudio = $servicio->crear(
+            collect($datos)->only(['nombre', 'slug', 'email', 'telefono'])->all(),
+            ['name' => $datos['admin_name'], 'email' => $datos['admin_email'], 'password' => $datos['admin_password']]
+        );
+
+        return redirect()
+            ->route('plataforma.estudios.index')
+            ->with('success', "{$estudio->nombre}: cuenta creada. Su administrador ya puede iniciar sesión.");
+    }
+
+    public function edit(Estudio $registro): View
+    {
+        return view('plataforma.estudios.edit', ['estudio' => $registro]);
+    }
+
+    public function update(Request $request, Estudio $registro): RedirectResponse
+    {
+        $datos = $request->validate($this->reglas($registro));
+        $datos['activo'] = $request->boolean('activo');
+
+        $registro->update($datos);
+
+        return redirect()
+            ->route('plataforma.estudios.index')
+            ->with('success', 'Estudio actualizado correctamente.');
+    }
+
+    private function reglas(?Estudio $estudio = null): array
+    {
+        return [
+            'nombre'   => 'required|string|max:150',
+            'slug'     => ['required', 'string', 'max:60', 'regex:/^[a-z0-9]+(-[a-z0-9]+)*$/', Rule::unique('estudios', 'slug')->ignore($estudio)],
+            'email'    => 'nullable|email|max:150',
+            'telefono' => 'nullable|string|max:50',
+        ];
+    }
+}

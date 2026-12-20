@@ -4,6 +4,7 @@ namespace App\Http\Requests\Auth;
 
 use App\Models\Cliente;
 use App\Models\User;
+use App\Support\EstudioActual;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -47,6 +48,14 @@ class LoginRequest extends FormRequest
 
         $identificador = trim((string) $this->string('email'));
 
+        // Dos estudios pueden tener clientes con el mismo nombre o DNI: solo se los puede
+        // reconocer desde la página de su estudio (/e/{estudio}/login).
+        if (! str_contains($identificador, '@') && ! EstudioActual::get()) {
+            throw ValidationException::withMessages([
+                'email' => 'Ingresá con tu email. Si sos cliente, entrá desde el enlace que te pasó tu estudio.',
+            ]);
+        }
+
         $autenticado = str_contains($identificador, '@')
             ? Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))
             : $this->autenticarComoCliente($identificador);
@@ -64,6 +73,14 @@ class LoginRequest extends FormRequest
 
             throw ValidationException::withMessages([
                 'email' => 'Tu usuario está inactivo. Contactá a un administrador.',
+            ]);
+        }
+
+        if (! Auth::user()->es_superadmin && ! Auth::user()->estudio?->activo) {
+            Auth::logout();
+
+            throw ValidationException::withMessages([
+                'email' => 'La cuenta de tu estudio está suspendida. Contactá al administrador del sistema.',
             ]);
         }
 

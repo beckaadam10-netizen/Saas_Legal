@@ -2,12 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\EligeEstudio;
 use App\Models\Bitacora;
 use App\Models\Cobro;
 use App\Models\Expediente;
 use App\Models\Gasto;
 use App\Models\Seguimiento;
 use App\Models\Tramite;
+use App\Support\EstudioActual;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -26,15 +28,22 @@ use Illuminate\Support\Facades\DB;
 //   - Si no se volvió a crear, se restaura el gasto original con su mismo id y datos.
 class RecuperarGastosBorrados extends Command
 {
+    use EligeEstudio;
+
     protected $signature = 'app:recuperar-gastos-borrados
         {--dry-run : Solo mostrar qué se haría, sin escribir nada}
         {--expediente= : Reparar solo este expediente (id)}
-        {--tramite= : Reparar solo este trámite (id)}';
+        {--tramite= : Reparar solo este trámite (id)}
+        {--estudio= : Código del estudio (obligatorio desde la consola)}';
 
     protected $description = 'Recupera, desde la bitácora, los gastos borrados al editar actuaciones y les vuelve a vincular sus cobros';
 
     public function handle(): int
     {
+        if (! $this->elegirEstudio()) {
+            return self::FAILURE;
+        }
+
         $dryRun = (bool) $this->option('dry-run');
 
         $sueltos = Cobro::whereNull('gasto_id')
@@ -112,6 +121,7 @@ class RecuperarGastosBorrados extends Command
                 if (! $dryRun) {
                     DB::table('gastos')->insert([
                         'id'             => $gastoOriginalId,
+                        'estudio_id'     => EstudioActual::id(),
                         'tramite_id'     => $original['tramite_id'],
                         'expediente_id'  => $original['expediente_id'],
                         'seguimiento_id' => $original['seguimiento_id'],

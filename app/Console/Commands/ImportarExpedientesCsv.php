@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\EligeEstudio;
 use App\Models\Cliente;
 use App\Models\EstadoExpediente;
 use App\Models\Expediente;
@@ -36,14 +37,21 @@ use Illuminate\Support\Str;
 // porque el Excel no trae DNI: hay que completarlo a mano después.
 class ImportarExpedientesCsv extends Command
 {
+    use EligeEstudio;
+
     protected $signature = 'expedientes:importar-csv
         {archivo : Ruta al CSV a importar}
-        {--dry-run : Solo mostrar qué se importaría, sin guardar nada}';
+        {--dry-run : Solo mostrar qué se importaría, sin guardar nada}
+        {--estudio= : Código del estudio (obligatorio desde la consola)}';
 
     protected $description = 'Importa expedientes, sus partes y su historial de seguimiento desde un CSV exportado del Excel del estudio';
 
     public function handle(): int
     {
+        if (! $this->elegirEstudio()) {
+            return self::FAILURE;
+        }
+
         $ruta = $this->argument('archivo');
 
         if (! file_exists($ruta)) {

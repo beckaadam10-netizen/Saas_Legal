@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'Laravel') }}</title>
+        <title>{{ $nombreEstudio }}</title>
         @stack('head')
         <link rel="icon" href="{{ asset('imagen/logo.png').'?v=2' }}">
 
@@ -25,7 +25,7 @@
             <div class="text-center">
                 <img src="{{ asset('imagen/logo-icono.png').'?v=2' }}" alt="" class="h-16 mx-auto bg-white rounded-xl p-2.5">
                 <h1 class="font-marca mt-2 text-2xl font-bold">
-                    <span class="text-white">Metaline Legal</span>
+                    <span class="text-white">{{ $nombreEstudio }}</span>
                 </h1>
             </div>
 

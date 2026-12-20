@@ -181,7 +181,7 @@
     <table class="encabezado">
         <tr>
             <td>
-                <h1>Estudio Jurídico</h1>
+                <h1>{{ $nombreEstudio }}</h1>
                 <div class="subtitulo">Estado de cuenta y actuaciones del trámite</div>
             </td>
             <td class="meta">
@@ -319,7 +319,7 @@
     @endif
 
     <div class="pie">
-        Documento generado automáticamente por el sistema de gestión del Estudio Jurídico &middot; {{ now()->format('d/m/Y H:i') }}h
+        Documento generado automáticamente por el sistema de gestión de {{ $nombreEstudio }} &middot; {{ now()->format('d/m/Y H:i') }}h
     </div>
 
 </div>

@@ -3,18 +3,33 @@
 namespace App\Http\Controllers;
 
 use App\Models\Cliente;
+use App\Models\Estudio;
 use App\Models\Expediente;
 use App\Models\Tramite;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 // Consulta pública (sin login) para que un cliente vea el estado de su trámite
 // o expediente ingresando su nombre y DNI, al estilo "rastree su envío". Nunca
-// expone datos de otros clientes: el DNI es la clave real de búsqueda (único),
+// expone datos de otros clientes: el DNI es la clave real de búsqueda (único por estudio),
 // el nombre es solo un segundo factor de verificación.
 class RastreoController extends Controller
 {
+    // /rastreo a secas no dice de qué estudio es el cliente: se le pide el código.
+    public function elegirEstudio(Request $request): View|RedirectResponse
+    {
+        $slug = Str::slug($request->string('estudio'));
+
+        if ($slug !== '' && Estudio::where('slug', $slug)->where('activo', true)->exists()) {
+            return redirect()->route('rastreo.index', ['estudio' => $slug]);
+        }
+
+        return view('rastreo-elegir', ['noEncontrado' => $slug !== '']);
+    }
+
     // Cuando el link trae nombre y DNI (ej. el que se manda por WhatsApp desde el
     // reporte de pasantes), busca directo, sin que el cliente tenga que volver a
     // tipearlos.

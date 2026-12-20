@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\EligeEstudio;
 use App\Models\Cobro;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -14,12 +15,19 @@ use Illuminate\Support\Str;
 // request), así que se agrupan por ahí.
 class AsignarLotesACobros extends Command
 {
-    protected $signature = 'app:asignar-lotes-a-cobros {--dry-run : Solo mostrar qué se haría, sin escribir nada}';
+    use EligeEstudio;
+
+    protected $signature = 'app:asignar-lotes-a-cobros {--dry-run : Solo mostrar qué se haría, sin escribir nada}
+        {--estudio= : Código del estudio (obligatorio desde la consola)}';
 
     protected $description = 'Agrupa retroactivamente en un mismo lote los cobros existentes que se crearon juntos (mismo trámite/expediente y mismo segundo)';
 
     public function handle(): int
     {
+        if (! $this->elegirEstudio()) {
+            return self::FAILURE;
+        }
+
         $dryRun = (bool) $this->option('dry-run');
 
         $sinLote = Cobro::whereNull('lote')->orderBy('created_at')->get();

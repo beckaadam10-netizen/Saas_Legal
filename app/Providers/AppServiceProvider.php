@@ -15,11 +15,14 @@ use App\Models\Tramite;
 use App\Models\User;
 use App\Observers\BitacoraObserver;
 use App\Observers\ClienteObserver;
+use App\Support\EstudioActual;
+use App\Validation\VerificadorPorEstudio;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -29,7 +32,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(EstudioActual::class);
+
+        // "exists:" y "unique:" solo miran datos del estudio actual.
+        $this->app->extend('validation.presence', fn ($verificador, $app) => new VerificadorPorEstudio($app['db']));
     }
 
     /**
@@ -47,7 +53,13 @@ class AppServiceProvider extends ServiceProvider
         // Todo cliente nuevo recibe de una su cuenta de acceso con el rol "Cliente".
         Cliente::observe(ClienteObserver::class);
 
+        // Nombre del estudio para encabezados, PDFs y mensajes.
+        View::composer('*', fn ($view) => $view->with('nombreEstudio', EstudioActual::get()?->nombre ?? 'Metaline Legal'));
+
         Event::listen(Login::class, function (Login $event): void {
+            // Recién en este momento se sabe de qué estudio es quien entra.
+            EstudioActual::establecer($event->user->estudio);
+
             Bitacora::create([
                 'usuario_id'  => $event->user->id,
                 'accion'      => 'inicio_sesion',

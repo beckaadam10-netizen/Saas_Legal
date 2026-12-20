@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAEstudio;
+use App\Models\Scopes\EstudioScope;
 use Carbon\Carbon;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
@@ -15,7 +17,7 @@ use Illuminate\Support\Facades\Hash;
 class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, PerteneceAEstudio;
 
     /**
      * The attributes that are mass assignable.
@@ -52,7 +54,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'activo' => 'boolean',
+            'es_superadmin' => 'boolean',
         ];
+    }
+
+    // El login y la recuperación de contraseña buscan al usuario antes de saber de qué
+    // estudio es; el resto del sistema siempre consulta con un estudio activo.
+    public function ocultarSinEstudio(): bool
+    {
+        return false;
+    }
+
+    public function exigeEstudio(): bool
+    {
+        return ! $this->es_superadmin;
     }
 
     public function rol(): BelongsTo
@@ -124,7 +139,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
         $user = static::firstOrNew(['cliente_id' => $cliente->id]);
         $user->name = $cliente->nombre_completo;
-        $user->email = $cliente->email ?: "dni{$cliente->dni}@cliente.local";
+        $user->email = static::emailParaCliente($cliente, $user->id);
         $user->password = Hash::make($cliente->dni);
         $user->role_id = $rolCliente?->id;
         $user->activo = $user->exists ? $user->activo : true;
@@ -132,5 +147,20 @@ class User extends Authenticatable implements MustVerifyEmail
         $user->save();
 
         return $user;
+    }
+
+    // El email de usuario es único en todo el sistema. Si el del cliente ya lo usa otra
+    // cuenta (ej. es cliente de dos estudios), se le arma uno interno: igual entra con su
+    // nombre o DNI desde la página de su estudio.
+    private static function emailParaCliente(Cliente $cliente, ?int $userId): string
+    {
+        $enUso = $cliente->email && static::withoutGlobalScope(EstudioScope::class)
+            ->where('email', $cliente->email)
+            ->when($userId, fn ($q) => $q->whereKeyNot($userId))
+            ->exists();
+
+        return $cliente->email && ! $enUso
+            ? $cliente->email
+            : "dni{$cliente->dni}.{$cliente->estudio_id}@cliente.local";
     }
 }

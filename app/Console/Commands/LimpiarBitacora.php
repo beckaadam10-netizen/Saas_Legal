@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Bitacora;
+use App\Models\Scopes\EstudioScope;
 use Illuminate\Console\Command;
 
 class LimpiarBitacora extends Command
@@ -17,7 +18,8 @@ class LimpiarBitacora extends Command
         $dias  = (int) $this->option('dias');
         $corte = now()->subDays($dias);
 
-        $borrados = Bitacora::where('created_at', '<', $corte)->delete();
+        // Mantenimiento de toda la plataforma: alcanza a todos los estudios.
+        $borrados = Bitacora::withoutGlobalScope(EstudioScope::class)->where('created_at', '<', $corte)->delete();
 
         $this->info("Bitácora: {$borrados} registro(s) anteriores al " . $corte->format('d/m/Y') . " eliminados.");
 

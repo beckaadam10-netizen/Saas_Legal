@@ -10,6 +10,7 @@ use App\Models\TipoDocumento;
 use App\Models\Tramite;
 use App\Models\User;
 use Carbon\Carbon;
+use App\Support\EstudioActual;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
@@ -103,7 +104,7 @@ class SeguimientoController extends Controller
 
         if ($request->hasFile('archivo_adjunto')) {
             $data['archivo_adjunto'] = $request->file('archivo_adjunto')
-                ->store('seguimientos', 'public');
+                ->store(EstudioActual::carpeta('seguimientos'), 'public');
         }
 
         $notificar = $request->boolean('notificar_cliente');

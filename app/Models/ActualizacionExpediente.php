@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\PerteneceAEstudio;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ActualizacionExpediente extends Model
 {
+    use PerteneceAEstudio;
+
     protected $table = 'actualizaciones_expediente';
 
     protected $fillable = [

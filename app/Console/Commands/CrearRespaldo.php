@@ -5,11 +5,13 @@ namespace App\Console\Commands;
 use App\Models\Cliente;
 use App\Models\Cobro;
 use App\Models\Documento;
+use App\Models\Estudio;
 use App\Models\Expediente;
 use App\Models\Gasto;
 use App\Models\Seguimiento;
 use App\Models\Tramite;
 use App\Services\GoogleDriveRespaldos;
+use App\Support\EstudioActual;
 use App\Support\XlsxSimple;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +23,13 @@ use ZipArchive;
 
 // Respaldo en un solo .zip, pensado para que se pueda abrir y leer sin el sistema:
 //
-//   DOCUMENTOS/EXPEDIENTES/<Cliente> - <N° expediente>/<fecha> - <título>.pdf
-//   DOCUMENTOS/TRAMITES/<Cliente> - <código>/...
-//   BASE DE DATOS/Informacion del sistema.xlsx   (clientes, casos, gastos, cobros...)
+//   ESTUDIOS/<Estudio> (<código>)/DOCUMENTOS/EXPEDIENTES/<Cliente> - <N° expediente>/<fecha> - <título>.pdf
+//   ESTUDIOS/<Estudio> (<código>)/DOCUMENTOS/TRAMITES/<Cliente> - <código>/...
+//   ESTUDIOS/<Estudio> (<código>)/Informacion del sistema.xlsx   (clientes, casos, gastos, cobros...)
 //   BASE DE DATOS/respaldo-completo.sql          (para restaurar el sistema entero)
 //
 // Se guarda en storage/respaldos: fuera de storage/app (un respaldo no entra en el
-// siguiente) y fuera de public (solo se baja desde la página Respaldos, como admin).
+// siguiente) y fuera de public (solo se baja desde la página Respaldos, como superadmin).
 class CrearRespaldo extends Command
 {
     protected $signature = 'respaldo:crear
@@ -44,6 +46,9 @@ class CrearRespaldo extends Command
 
     /** @var array<string, true> Rutas ya usadas dentro del zip, para no pisar archivos con el mismo nombre. */
     private array $usadas = [];
+
+    /** Carpeta del estudio que se está respaldando, dentro del zip. */
+    private string $raiz = '';
 
     public static function directorio(): string
     {
@@ -66,20 +71,14 @@ class CrearRespaldo extends Command
         $zip->open($destino, ZipArchive::CREATE | ZipArchive::OVERWRITE);
 
         try {
-            $casos = $this->casos();
-
-            $archivos = $this->agregarDocumentos($zip, $casos);
-            $this->info("Documentos: {$archivos['incluidos']} archivo(s)"
-                . ($archivos['faltantes'] ? ", {$archivos['faltantes']} no encontrado(s) en el servidor" : ''));
-
-            $xlsx = $this->temporal('xlsx');
-            $this->planillas($casos, $archivos['detalle'])->guardar($xlsx);
-            $zip->addFile($xlsx, 'BASE DE DATOS/Informacion del sistema.xlsx');
+            foreach (Estudio::orderBy('nombre')->get() as $estudio) {
+                EstudioActual::ejecutar($estudio, fn () => $this->respaldarEstudio($zip, $estudio));
+            }
 
             $sql = $this->temporal('sql');
             $metodo = $this->respaldarBase($sql);
             $zip->addFile($sql, 'BASE DE DATOS/respaldo-completo.sql');
-            $this->info("Base de datos: planilla Excel y respaldo-completo.sql (con {$metodo})");
+            $this->info("Base de datos: respaldo-completo.sql (con {$metodo})");
 
             // Los archivos agregados con addFile se leen recién acá.
             $zip->close();
@@ -100,6 +99,21 @@ class CrearRespaldo extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    // Documentos y planilla de un estudio, en su propia carpeta.
+    private function respaldarEstudio(ZipArchive $zip, Estudio $estudio): void
+    {
+        $this->raiz = 'ESTUDIOS/' . $this->nombreSeguro($estudio->nombre) . " ({$estudio->slug})/";
+
+        $casos    = $this->casos();
+        $archivos = $this->agregarDocumentos($zip, $casos);
+        $this->info("{$estudio->nombre}: {$archivos['incluidos']} documento(s)"
+            . ($archivos['faltantes'] ? ", {$archivos['faltantes']} no encontrado(s) en el servidor" : ''));
+
+        $xlsx = $this->temporal('xlsx');
+        $this->planillas($casos, $archivos['detalle'])->guardar($xlsx);
+        $zip->addFile($xlsx, $this->raiz . 'Informacion del sistema.xlsx');
     }
 
     // Si Drive falla, el respaldo igual queda en el servidor: se avisa pero no se
@@ -147,7 +161,7 @@ class CrearRespaldo extends Command
             $casos['expediente'][$e->id] = (object) [
                 'codigo'  => $codigo,
                 'cliente' => $e->cliente?->nombre_completo ?? 'Sin cliente',
-                'carpeta' => 'DOCUMENTOS/EXPEDIENTES/' . $this->nombreSeguro(($e->cliente?->nombre_completo ?? 'Sin cliente') . " - {$codigo}")
+                'carpeta' => $this->raiz . 'DOCUMENTOS/EXPEDIENTES/' . $this->nombreSeguro(($e->cliente?->nombre_completo ?? 'Sin cliente') . " - {$codigo}")
                     . ($e->trashed() ? ' (eliminado)' : ''),
             ];
         }
@@ -157,7 +171,7 @@ class CrearRespaldo extends Command
             $casos['tramite'][$t->id] = (object) [
                 'codigo'  => $codigo,
                 'cliente' => $t->cliente?->nombre_completo ?? 'Sin cliente',
-                'carpeta' => 'DOCUMENTOS/TRAMITES/' . $this->nombreSeguro(($t->cliente?->nombre_completo ?? 'Sin cliente') . " - {$codigo}"),
+                'carpeta' => $this->raiz . 'DOCUMENTOS/TRAMITES/' . $this->nombreSeguro(($t->cliente?->nombre_completo ?? 'Sin cliente') . " - {$codigo}"),
             ];
         }
 
@@ -185,7 +199,7 @@ class CrearRespaldo extends Command
 
         foreach ($origenes as $o) {
             $caso = $o['expediente_id'] ? ($casos['expediente'][$o['expediente_id']] ?? null) : ($casos['tramite'][$o['tramite_id']] ?? null);
-            $carpeta = $caso?->carpeta ?? 'DOCUMENTOS/SIN CASO';
+            $carpeta = $caso?->carpeta ?? $this->raiz . 'DOCUMENTOS/SIN CASO';
 
             $extension = strtolower(pathinfo($o['ruta'], PATHINFO_EXTENSION));
             $nombre = $this->nombreSeguro(($o['fecha'] ? $o['fecha']->format('Y-m-d') . ' - ' : '') . ($o['titulo'] ?: 'Documento'));

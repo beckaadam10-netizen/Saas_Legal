@@ -15,8 +15,8 @@ use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 // Versión web de respaldo:crear, para descargar los respaldos sin acceso por SSH.
-// Solo administrador: un respaldo tiene toda la información del sistema (datos de todos
-// los clientes, sus documentos y las contraseñas cifradas de los usuarios).
+// Solo superadmin (middleware en routes/web.php): un respaldo tiene los datos de TODOS los
+// estudios, sus documentos y las contraseñas cifradas de los usuarios.
 class RespaldoController extends Controller
 {
     // Solo nombres generados por respaldo:crear: evita que se pida "../.env" u otro archivo.
@@ -24,8 +24,6 @@ class RespaldoController extends Controller
 
     public function index(): View
     {
-        abort_unless(auth()->user()->esAdmin(), 403);
-
         $respaldos = collect(File::isDirectory(CrearRespaldo::directorio()) ? File::files(CrearRespaldo::directorio()) : [])
             ->filter(fn ($a) => preg_match(self::NOMBRE_VALIDO, $a->getFilename()))
             ->map(fn ($a) => (object) [
@@ -50,8 +48,6 @@ class RespaldoController extends Controller
 
     public function probarDrive(): RedirectResponse
     {
-        abort_unless(auth()->user()->esAdmin(), 403);
-
         try {
             $acceso = (new GoogleDriveRespaldos())->acceso();
             return back()->with('success', 'Conexión con Google Drive correcta: los respaldos se suben a la carpeta "' . ($acceso['nombre'] ?? $acceso['carpeta']) . '".');
@@ -63,7 +59,6 @@ class RespaldoController extends Controller
     // Para volver a subir un respaldo cuya subida automática falló.
     public function subirADrive(string $archivo): RedirectResponse
     {
-        abort_unless(auth()->user()->esAdmin(), 403);
         abort_unless(preg_match(self::NOMBRE_VALIDO, $archivo), 404);
 
         $ruta = CrearRespaldo::directorio() . DIRECTORY_SEPARATOR . $archivo;
@@ -80,8 +75,6 @@ class RespaldoController extends Controller
     // Crea el respaldo y lo descarga en el momento.
     public function crear(Request $request): BinaryFileResponse|RedirectResponse
     {
-        abort_unless(auth()->user()->esAdmin(), 403);
-
         @set_time_limit(0);
         $codigo = Artisan::call('respaldo:crear');
         $salida = trim(preg_replace('/\e\[[\d;]*m/', '', Artisan::output()));
@@ -109,7 +102,6 @@ class RespaldoController extends Controller
 
     public function descargar(string $archivo): BinaryFileResponse
     {
-        abort_unless(auth()->user()->esAdmin(), 403);
         abort_unless(preg_match(self::NOMBRE_VALIDO, $archivo), 404);
 
         $ruta = CrearRespaldo::directorio() . DIRECTORY_SEPARATOR . $archivo;

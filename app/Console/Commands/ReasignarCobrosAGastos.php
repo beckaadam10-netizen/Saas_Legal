@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\EligeEstudio;
 use App\Models\Cobro;
 use App\Models\Expediente;
 use App\Models\Tramite;
@@ -18,12 +19,19 @@ use Illuminate\Support\Str;
 // borraban sus gastos y se volvían a crear (ver SeguimientoController::sincronizarGasto()).
 class ReasignarCobrosAGastos extends Command
 {
-    protected $signature = 'app:reasignar-cobros-a-gastos {--dry-run : Solo mostrar qué se haría, sin escribir nada}';
+    use EligeEstudio;
+
+    protected $signature = 'app:reasignar-cobros-a-gastos {--dry-run : Solo mostrar qué se haría, sin escribir nada}
+        {--estudio= : Código del estudio (obligatorio desde la consola)}';
 
     protected $description = 'Vincula retroactivamente los cobros sueltos (sin gasto_id) a los gastos que cubrieron, del más antiguo al más nuevo';
 
     public function handle(): int
     {
+        if (! $this->elegirEstudio()) {
+            return self::FAILURE;
+        }
+
         $dryRun = (bool) $this->option('dry-run');
 
         $entidades = collect()

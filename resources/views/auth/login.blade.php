@@ -2,6 +2,7 @@
     {{-- Es la portada pública del sitio: descripción y datos estructurados para buscadores y agentes de IA. --}}
     @push('head')
         @php
+            $portal = \App\Support\EstudioActual::get();
             $descripcion = 'Seguimiento de trámites y expedientes de Metaline Legal: consultá el avance de tu caso, las actuaciones registradas y el estado de cuenta.';
             $sitio = url('/');
             $datosEstructurados = [
@@ -24,7 +25,7 @@
                     [
                         '@type' => 'WebApplication',
                         'name' => 'Seguimiento de trámites y expedientes',
-                        'url' => route('rastreo.index'),
+                        'url' => route('rastreo.elegir'),
                         'description' => $descripcion,
                         'applicationCategory' => 'BusinessApplication',
                         'operatingSystem' => 'Web',
@@ -34,26 +35,26 @@
             ];
         @endphp
         <meta name="description" content="{{ $descripcion }}">
-        <link rel="canonical" href="{{ route('login') }}">
+        <link rel="canonical" href="{{ $portal ? route('portal.login') : route('login') }}">
         <script type="application/ld+json">{!! json_encode($datosEstructurados, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
     @endpush
 
     <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
-    <form method="POST" action="{{ route('login') }}">
+    <form method="POST" action="{{ $portal ? route('portal.login') : route('login') }}">
         @csrf
 
         <!-- Email o Nombre/DNI -->
         <div>
-            <x-input-label for="email" value="Email (staff) o Nombre completo / C.I/NIT (clientes)" />
+            <x-input-label for="email" :value="$portal ? 'Email (staff) o Nombre completo / C.I/NIT (clientes)' : 'Email'" />
             <x-text-input id="email" class="block mt-1 w-full" type="text" name="email" :value="old('email')" required autofocus autocomplete="username" />
             <x-input-error :messages="$errors->get('email')" class="mt-2" />
         </div>
 
         <!-- Password -->
         <div class="mt-4" x-data="{ mostrar: false }">
-            <x-input-label for="password" value="Contraseña (los clientes: su C.I/NIT)" />
+            <x-input-label for="password" :value="$portal ? 'Contraseña (los clientes: su C.I/NIT)' : 'Contraseña'" />
 
             <div class="relative">
                 <x-text-input id="password" class="block mt-1 w-full pr-10"
@@ -87,7 +88,7 @@
     </form>
 
     <div class="mt-6 pt-4 border-t text-center">
-        <a href="{{ route('rastreo.index') }}" class="text-sm text-gray-600 hover:text-gray-900 underline">
+        <a href="{{ $portal ? route('rastreo.index') : route('rastreo.elegir') }}" class="text-sm text-gray-600 hover:text-gray-900 underline">
             ¿Querés consultar el estado de tu trámite sin iniciar sesión?
         </a>
     </div>
@@ -100,7 +101,7 @@
                 description: 'Abre la página pública para consultar el estado de un trámite o expediente sin iniciar sesión.',
                 inputSchema: { type: 'object', properties: {} },
                 execute: async () => {
-                    window.location.assign(@json(route('rastreo.index')));
+                    window.location.assign(@json($portal ? route('rastreo.index') : route('rastreo.elegir')));
                     return { content: [{ type: 'text', text: 'Se abrió la consulta de trámites.' }] };
                 },
             })).catch((error) => console.warn('No se pudo registrar WebMCP:', error));

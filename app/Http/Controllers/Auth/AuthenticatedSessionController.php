@@ -29,6 +29,11 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
 
         $user = $request->user();
+
+        if ($user->es_superadmin) {
+            return redirect()->route('plataforma.estudios.index');
+        }
+
         $puedeVerDashboard = $user->tienePermiso('dashboard.ver');
         $destino = $puedeVerDashboard
             ? route('dashboard', absolute: false)
@@ -50,12 +55,15 @@ class AuthenticatedSessionController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        // Los clientes solo pueden volver a entrar desde la página de su estudio.
+        $destino = $request->user()?->esCliente() ? route('portal.login') : '/';
+
         Auth::guard('web')->logout();
 
         $request->session()->invalidate();
 
         $request->session()->regenerateToken();
 
-        return redirect('/');
+        return redirect($destino);
     }
 }

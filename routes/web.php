@@ -4,6 +4,8 @@ use App\Http\Controllers\AbogadoController;
 use App\Http\Controllers\ActualizacionExpedienteController;
 use App\Http\Controllers\AdministracionController;
 use App\Http\Controllers\AudienciaController;
+use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\BitacoraController;
 use App\Http\Controllers\ClienteController;
 use App\Http\Controllers\CobroController;
@@ -12,6 +14,7 @@ use App\Http\Controllers\ExpedienteController;
 use App\Http\Controllers\GastoController;
 use App\Http\Controllers\GastoCobroController;
 use App\Http\Controllers\ParametroController;
+use App\Http\Controllers\Plataforma\EstudioController;
 use App\Http\Controllers\RastreoController;
 use App\Http\Controllers\ReporteController;
 use App\Http\Controllers\RespaldoController;
@@ -48,10 +51,41 @@ if (! function_exists('recursoConPermisos')) {
 }
 
 // ── Rastreo público (sin login): estado del trámite por nombre + DNI ──────
-Route::get('/rastreo', [RastreoController::class, 'index'])->name('rastreo.index');
-Route::post('/rastreo', [RastreoController::class, 'buscar'])
-    ->middleware('throttle:10,1')
-    ->name('rastreo.buscar');
+// Cada estudio tiene sus páginas públicas en /e/{estudio}/...: el DNI y el nombre de un
+// cliente solo se buscan dentro de ese estudio.
+Route::get('/rastreo', [RastreoController::class, 'elegirEstudio'])->name('rastreo.elegir');
+
+Route::prefix('e/{estudio}')->middleware('portal')->group(function () {
+    Route::get('/', fn () => redirect()->route('portal.login'));
+
+    Route::get('rastreo', [RastreoController::class, 'index'])->name('rastreo.index');
+    Route::post('rastreo', [RastreoController::class, 'buscar'])
+        ->middleware('throttle:10,1')
+        ->name('rastreo.buscar');
+
+    Route::middleware('guest')->group(function () {
+        Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('portal.login');
+        Route::post('login', [AuthenticatedSessionController::class, 'store']);
+        Route::get('registro', [RegisteredUserController::class, 'create'])->name('portal.register');
+        Route::post('registro', [RegisteredUserController::class, 'store']);
+    });
+});
+
+// ── Plataforma: solo superadmin (no pertenece a ningún estudio) ───────────
+Route::middleware(['auth', 'superadmin'])->group(function () {
+    Route::prefix('plataforma')->name('plataforma.')->group(function () {
+        Route::resource('estudios', EstudioController::class)
+            ->parameters(['estudios' => 'registro'])
+            ->only(['index', 'create', 'store', 'edit', 'update']);
+    });
+
+    // Un respaldo contiene los datos de todos los estudios.
+    Route::get('respaldos', [RespaldoController::class, 'index'])->name('respaldos.index');
+    Route::post('respaldos', [RespaldoController::class, 'crear'])->name('respaldos.crear');
+    Route::post('respaldos/google-drive/probar', [RespaldoController::class, 'probarDrive'])->name('respaldos.drive.probar');
+    Route::post('respaldos/{archivo}/google-drive', [RespaldoController::class, 'subirADrive'])->name('respaldos.drive.subir');
+    Route::get('respaldos/{archivo}', [RespaldoController::class, 'descargar'])->name('respaldos.descargar');
+});
 
 Route::middleware(['auth', 'cliente.verificado'])->group(function () {
 
@@ -265,13 +299,6 @@ Route::middleware(['auth', 'cliente.verificado'])->group(function () {
     });
 
     // Bitácora (auditoría): solo lectura, salvo la limpieza manual de registros viejos.
-    // Respaldos: solo administrador (se controla en RespaldoController).
-    Route::get('respaldos', [RespaldoController::class, 'index'])->name('respaldos.index');
-    Route::post('respaldos', [RespaldoController::class, 'crear'])->name('respaldos.crear');
-    Route::post('respaldos/google-drive/probar', [RespaldoController::class, 'probarDrive'])->name('respaldos.drive.probar');
-    Route::post('respaldos/{archivo}/google-drive', [RespaldoController::class, 'subirADrive'])->name('respaldos.drive.subir');
-    Route::get('respaldos/{archivo}', [RespaldoController::class, 'descargar'])->name('respaldos.descargar');
-
     Route::get('bitacora', [BitacoraController::class, 'index'])
          ->middleware('permission:bitacora.ver')
          ->name('bitacora.index');

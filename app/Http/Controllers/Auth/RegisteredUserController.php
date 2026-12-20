@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use App\Models\Rol;
+use App\Models\Scopes\EstudioScope;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
@@ -53,7 +54,7 @@ class RegisteredUserController extends Controller
             throw ValidationException::withMessages(['dni' => $mensajeGenerico]);
         }
 
-        if (User::where('cliente_id', $cliente->id)->exists() || User::where('email', $cliente->email)->exists()) {
+        if (User::where('cliente_id', $cliente->id)->exists() || User::withoutGlobalScope(EstudioScope::class)->where('email', $cliente->email)->exists()) {
             throw ValidationException::withMessages([
                 'dni' => 'Ya existe una cuenta para este cliente. Iniciá sesión o recuperá tu contraseña.',
             ]);
