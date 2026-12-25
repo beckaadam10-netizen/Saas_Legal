@@ -173,7 +173,7 @@ GOOGLE_DRIVE_CLAVE=la misma clave del paso 2</pre>
         <p><strong>Base de datos:</strong> en phpMyAdmin, elegí la base → <em>Importar</em> → subí <code>BASE DE DATOS/respaldo-completo.sql</code>.
             Reemplaza todos los datos actuales por los del respaldo.</p>
         <p><strong>Documentos:</strong> la hoja <em>Archivos</em> del Excel indica, para cada documento, dónde está en el respaldo y en qué
-            ruta del sistema tiene que volver a quedar (dentro de <code>storage/app/public</code>).</p>
+            ruta del sistema tiene que volver a quedar (dentro de <code>storage/app/documentos</code>).</p>
     </div>
 </div>
 @endsection

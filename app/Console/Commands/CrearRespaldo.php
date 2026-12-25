@@ -182,7 +182,7 @@ class CrearRespaldo extends Command
     // legible (fecha + título) en vez del nombre aleatorio con que se guardó.
     private function agregarDocumentos(ZipArchive $zip, array $casos): array
     {
-        $disco = Storage::disk('public');
+        $disco = Storage::disk('documentos');
         $origenes = [];
 
         foreach (Documento::all() as $d) {

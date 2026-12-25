@@ -38,6 +38,16 @@ return [
             'report' => false,
         ],
 
+        // Documentos y adjuntos de los casos. Fuera de la carpeta pública y sin dirección web:
+        // solo se entregan a través del sistema, que revisa los permisos de quien los pide.
+        'documentos' => [
+            'driver' => 'local',
+            'root' => storage_path('app/documentos'),
+            'visibility' => 'private',
+            'throw' => false,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

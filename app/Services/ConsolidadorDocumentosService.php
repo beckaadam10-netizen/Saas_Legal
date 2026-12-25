@@ -13,6 +13,8 @@ use setasign\Fpdi\Tcpdf\Fpdi;
  * archivos originales almacenados. La conversión y fusión se hacen en
  * archivos temporales que se eliminan al terminar.
  */
+use Illuminate\Support\Facades\Storage;
+
 class ConsolidadorDocumentosService
 {
     /** Formatos soportados hoy. Para sumar uno nuevo, agregar un case en convertirYAgregar(). */
@@ -57,7 +59,7 @@ class ConsolidadorDocumentosService
             $titulo = $doc->titulo ?: basename($doc->archivo_adjunto ?? 'documento');
 
             try {
-                $rutaOriginal = storage_path('app/public/' . $doc->archivo_adjunto);
+                $rutaOriginal = Storage::disk('documentos')->path($doc->archivo_adjunto);
 
                 if (! is_file($rutaOriginal)) {
                     throw new \RuntimeException('El archivo no se encuentra en el servidor.');

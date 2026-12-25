@@ -20,6 +20,8 @@ use Illuminate\Support\Str;
 use Illuminate\View\View;
 use ZipArchive;
 
+use Illuminate\Support\Facades\Storage;
+
 class ExpedienteController extends Controller
 {
     public function index(Request $request): View
@@ -212,7 +214,7 @@ class ExpedienteController extends Controller
         $zip->open($rutaZip, ZipArchive::CREATE);
 
         foreach ($documentos as $doc) {
-            $rutaArchivo = storage_path('app/public/' . $doc->archivo_adjunto);
+            $rutaArchivo = Storage::disk('documentos')->path($doc->archivo_adjunto);
 
             if (! is_file($rutaArchivo)) {
                 continue;

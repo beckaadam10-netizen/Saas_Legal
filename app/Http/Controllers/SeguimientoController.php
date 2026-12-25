@@ -104,7 +104,7 @@ class SeguimientoController extends Controller
 
         if ($request->hasFile('archivo_adjunto')) {
             $data['archivo_adjunto'] = $request->file('archivo_adjunto')
-                ->store(EstudioActual::carpeta('seguimientos'), 'public');
+                ->store(EstudioActual::carpeta('seguimientos'), 'documentos');
         }
 
         $notificar = $request->boolean('notificar_cliente');

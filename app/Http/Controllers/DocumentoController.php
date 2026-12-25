@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use App\Support\EstudioActual;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -34,7 +35,7 @@ class DocumentoController extends Controller
     {
         abort_if(! $seguimiento->archivo_adjunto, 404);
 
-        $ruta = storage_path('app/public/' . $seguimiento->archivo_adjunto);
+        $ruta = Storage::disk('documentos')->path($seguimiento->archivo_adjunto);
 
         abort_unless(is_file($ruta), 404);
 
@@ -59,7 +60,7 @@ class DocumentoController extends Controller
                 : Tramite::findOrFail($data['tramite_id'])
         );
 
-        $data['archivo']    = $request->file('archivo')->store(EstudioActual::carpeta('documentos'), 'public');
+        $data['archivo']    = $request->file('archivo')->store(EstudioActual::carpeta('documentos'), 'documentos');
         $data['usuario_id'] = auth()->id();
 
         Documento::create($data);
@@ -83,7 +84,7 @@ class DocumentoController extends Controller
 
     private function rutaArchivoDocumento(Documento $documento): string
     {
-        $ruta = storage_path('app/public/' . $documento->archivo);
+        $ruta = Storage::disk('documentos')->path($documento->archivo);
 
         abort_unless(is_file($ruta), 404);
 
@@ -94,7 +95,7 @@ class DocumentoController extends Controller
     {
         $this->autorizarPropioCliente($request, $documento->registro ?? abort(403));
 
-        $ruta = storage_path('app/public/' . $documento->archivo);
+        $ruta = Storage::disk('documentos')->path($documento->archivo);
         if (is_file($ruta)) {
             unlink($ruta);
         }
